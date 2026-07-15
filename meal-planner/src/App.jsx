@@ -4,7 +4,8 @@ import {
   Edit3, Trash2, Search, Check, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
   Trash, RotateCcw, Filter, RefreshCw, Shuffle, Play, Link, ClipboardList,
   UtensilsCrossed, Repeat2, Camera, Timer, GripVertical, Settings, Sparkles, Activity,
-  Bookmark, Clock, Mic, Heart, Image as ImageIcon
+  Bookmark, Clock, Mic, Heart, Image as ImageIcon,
+  Sun, BookOpen, ShoppingBag, SlidersHorizontal
 } from 'lucide-react';
 import './App.css';
 import { supabase, HOUSEHOLD_ID } from './supabase.js';
@@ -36,10 +37,9 @@ const AISLES = [
 ];
 
 const THEMES = [
-  { id: 'terracotta', label: 'Terracotta', emoji: '🧡', preview: '#B83F2A' },
-  { id: 'forest',     label: 'Forest',     emoji: '🌲', preview: '#4A6741' },
-  { id: 'plum',       label: 'Plum',       emoji: '🍇', preview: '#7A4E69' },
-  { id: 'midnight',   label: 'Midnight',   emoji: '🌙', preview: '#E8A663' },
+  { id: 'auto',  label: 'Auto',  swatchClass: 'mp-theme-swatch-auto' },
+  { id: 'light', label: 'Light', swatchClass: 'mp-theme-swatch-light' },
+  { id: 'dark',  label: 'Dark',  swatchClass: 'mp-theme-swatch-dark' },
 ];
 
 const TAGS = ['quick', 'veggie', 'high-iron', 'high-protein', 'comfort', 'freezer-friendly', 'one-tray', 'weeknight', 'weekend', 'meal-prep'];
@@ -2399,7 +2399,7 @@ const DEFAULT_STATE = {
   aisleOrder: AISLES.map(a => a.id),
   customShoppingItems: [],
   defaultServings: 2,
-  theme: 'terracotta',
+  theme: 'auto',
   templates: [],      // [{id, name, week, createdAt}]
   recurring: [],      // [{id, day, slot, recipeId, weeksRemaining}]
   pantryQty: {},      // { 'olive oil': { amount: 500, unit: 'ml' } } — quantity-aware pantry
@@ -2494,6 +2494,30 @@ function canonicalIngredientName(name) {
     return replaced;
   }
   return n;
+}
+
+const INGREDIENT_EMOJI = [
+  [/lettuce|spinach|kale|greens|salad|cabbage/, '🥬'],
+  [/onion|shallot/, '🧅'],
+  [/garlic/, '🧄'],
+  [/lemon|lime/, '🍋'],
+  [/salmon|fish|cod|haddock|tuna|prawn|shrimp/, '🐟'],
+  [/sausage|chorizo|bacon|pancetta/, '🌭'],
+  [/beef|steak|mince|lamb|pork|chicken|turkey|meat/, '🥩'],
+  [/cheese|feta|parmesan|mozzarella|halloumi/, '🧀'],
+  [/milk|cream|yogurt|yoghurt/, '🥛'],
+  [/butter/, '🧈'],
+  [/bread|bagel|bun|loaf|sourdough|baguette/, '🍞'],
+  [/tin|tinned|canned|can of/, '🥫'],
+  [/bean|lentil|chickpea/, '🫘'],
+  [/rice|couscous|quinoa|pasta|noodle/, '🍝'],
+  [/jam|honey|sauce|paste|oil|vinegar/, '🫙'],
+  [/toilet paper|kitchen roll|tissue|soap|detergent|cleaning|washing/, '🧼'],
+];
+function getIngredientEmoji(name) {
+  const n = (name || '').toLowerCase();
+  for (const [re, emoji] of INGREDIENT_EMOJI) if (re.test(n)) return emoji;
+  return '🛒';
 }
 
 function formatNum(n) {
@@ -2653,7 +2677,7 @@ function mergeSeedRecipes(stored) {
 export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('recipes');
+  const [tab, setTab] = useState('today');
   const [recipeTab, setRecipeTab] = useState('all'); // all | breakfast | lunch-dinner | snack
   const [openRecipeId, setOpenRecipeId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -2692,8 +2716,12 @@ export default function App() {
   useEffect(() => {
     if (!data) return;
     const validIds = THEMES.map(t => t.id);
-    const theme = validIds.includes(data.theme) ? data.theme : 'terracotta';
-    document.documentElement.setAttribute('data-theme', theme);
+    const theme = validIds.includes(data.theme) ? data.theme : 'auto';
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
   }, [data?.theme]);
 
   // Fetches state from Supabase on mount. Falls back to localStorage.
@@ -3168,6 +3196,23 @@ export default function App() {
     },
   }));
 
+  // Shopping-list pending/total item counts, for the Shop dock badge and Today's progress row.
+  const shoppingSummary = useMemo(() => {
+    if (!data) return { pending: 0, total: 0 };
+    const byAisle = aggregateShoppingList(data.week, data.recipes, data.pantry);
+    (data.customShoppingItems || []).forEach(item => {
+      if (!byAisle[item.aisle]) byAisle[item.aisle] = [];
+      byAisle[item.aisle].push({ units: [{ key: item.id }] });
+    });
+    let pending = 0, total = 0;
+    Object.values(byAisle).forEach(arr => arr.forEach(group => {
+      total++;
+      const checked = group.units.every(u => data.shoppingChecked.includes(u.key));
+      if (!checked) pending++;
+    }));
+    return { pending, total };
+  }, [data]);
+
   if (loading || !data) return <Loader />;
 
   const openRecipe = openRecipeId ? data.recipes.find(r => r.id === openRecipeId) : null;
@@ -3212,47 +3257,48 @@ export default function App() {
           onDismiss={() => setUpdateAvailable(null)}
         />
       )}
-      <header className="mp-header">
-        <div>
-          <div className="mp-meta">{getDateLabel()}</div>
-          <h1 className="mp-display mp-title">
-            {{ recipes: 'Recipes', week: 'This Week', shopping: 'Shopping', pantry: 'Pantry' }[tab]}
-          </h1>
-          {tab === 'week' && weekCount > 0 && <div className="mp-subtitle">{weekCount} {weekCount === 1 ? 'meal' : 'meals'} planned</div>}
-          {tab === 'recipes' && <div className="mp-subtitle">{filteredRecipes.length} of {data.recipes.length}</div>}
-        </div>
-        <div className="mp-header-actions">
-          <button className="mp-icon-btn" onClick={() => setSettingsOpen(true)} title="Settings"><Settings size={18} /></button>
-          <SyncDot status={syncStatus} hasSupabase={!!supabase} lastSyncedAt={lastSyncedAt} onForceSync={forceSync} />
-          {tab === 'recipes' && <>
-            <button className="mp-icon-btn" onClick={() => setImporting(true)} title="Import from URL"><Link size={18} /></button>
-            <button className={`mp-icon-btn ${(activeFilters.tags.length || activeFilters.favs || activeFilters.mealType !== 'all') ? 'mp-icon-btn-active' : ''}`} onClick={() => setFilterOpen(true)}><Filter size={18} /></button>
-            <button className="mp-icon-btn mp-icon-btn-primary" onClick={() => setEditing({})}><Plus size={20} /></button>
-          </>}
-          {tab === 'week' && <>
-            <div className="mp-shuffle-menu-wrap">
-              <button className="mp-icon-btn" onClick={() => setShuffleMenuOpen(s => !s)} title="Fill randomly">
-                <Shuffle size={18} />
-              </button>
-              {shuffleMenuOpen && (
-                <>
-                  <div className="mp-shuffle-menu-backdrop" onClick={() => setShuffleMenuOpen(false)} />
-                  <div className="mp-shuffle-menu">
-                    <button onClick={() => { fillWeekRandom(); setShuffleMenuOpen(false); }}>Fill empty slots (all meals)</button>
-                    {MEAL_TYPES.map(mt => (
-                      <button key={mt.id} onClick={() => { fillWeekRandom([mt.id]); setShuffleMenuOpen(false); }}>
-                        {mt.emoji} Just fill {mt.label.toLowerCase()}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-            {weekCount > 0 && <button className="mp-icon-btn" onClick={() => { if (window.confirm('Clear the whole week?')) clearWeek(); }}><RotateCcw size={18} /></button>}
-          </>}
-          {tab === 'shopping' && data.shoppingChecked.length > 0 && <button className="mp-icon-btn" onClick={clearChecks}><RotateCcw size={18} /></button>}
-        </div>
-      </header>
+      {tab !== 'today' && tab !== 'shopping' && (
+        <header className="mp-header">
+          <div>
+            <div className="mp-meta">{getDateLabel()}</div>
+            <h1 className="mp-display mp-title">
+              {{ recipes: 'Recipes', week: 'This Week', pantry: 'Pantry' }[tab]}
+              {tab === 'recipes' && <span className="mp-title-count">{filteredRecipes.length} of {data.recipes.length}</span>}
+              {tab === 'week' && weekCount > 0 && <span className="mp-title-count">{weekCount} {weekCount === 1 ? 'meal' : 'meals'}</span>}
+            </h1>
+          </div>
+          <div className="mp-header-actions">
+            <SyncDot status={syncStatus} hasSupabase={!!supabase} lastSyncedAt={lastSyncedAt} onForceSync={forceSync} />
+            <button className="mp-icon-btn" onClick={() => setSettingsOpen(true)} title="Tools"><SlidersHorizontal size={18} /></button>
+            {tab === 'recipes' && <>
+              <button className="mp-icon-btn" onClick={() => setImporting(true)} title="Import from URL"><Link size={18} /></button>
+              <button className={`mp-icon-btn ${(activeFilters.tags.length || activeFilters.favs || activeFilters.mealType !== 'all') ? 'mp-icon-btn-active' : ''}`} onClick={() => setFilterOpen(true)}><Filter size={18} /></button>
+              <button className="mp-icon-btn mp-icon-btn-primary" onClick={() => setEditing({})}><Plus size={20} /></button>
+            </>}
+            {tab === 'week' && <>
+              <div className="mp-shuffle-menu-wrap">
+                <button className="mp-icon-btn" onClick={() => setShuffleMenuOpen(s => !s)} title="Fill randomly">
+                  <Shuffle size={18} />
+                </button>
+                {shuffleMenuOpen && (
+                  <>
+                    <div className="mp-shuffle-menu-backdrop" onClick={() => setShuffleMenuOpen(false)} />
+                    <div className="mp-shuffle-menu">
+                      <button onClick={() => { fillWeekRandom(); setShuffleMenuOpen(false); }}>Fill empty slots (all meals)</button>
+                      {MEAL_TYPES.map(mt => (
+                        <button key={mt.id} onClick={() => { fillWeekRandom([mt.id]); setShuffleMenuOpen(false); }}>
+                          {mt.emoji} Just fill {mt.label.toLowerCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+              {weekCount > 0 && <button className="mp-icon-btn" onClick={() => { if (window.confirm('Clear the whole week?')) clearWeek(); }}><RotateCcw size={18} /></button>}
+            </>}
+          </div>
+        </header>
+      )}
 
       {tab === 'recipes' && (
         <>
@@ -3280,18 +3326,35 @@ export default function App() {
         </>
       )}
 
-      <main className="mp-main">
-        {tab === 'recipes' && <RecipesTab recipes={filteredRecipes} favourites={data.favourites} onOpen={setOpenRecipeId} onToggleFav={toggleFav} isEmpty={data.recipes.length === 0} onOpenDiscover={() => setDiscoveryOpen(true)} />}
+      <main className={(tab === 'today' || tab === 'shopping') ? 'mp-main mp-main-today' : 'mp-main'}>
+        {tab === 'today' && <TodayTab
+          data={data}
+          syncStatus={syncStatus} hasSupabase={!!supabase} lastSyncedAt={lastSyncedAt} onForceSync={forceSync}
+          shoppingSummary={shoppingSummary}
+          onOpenTools={() => setSettingsOpen(true)}
+          onOpenRecipe={setOpenRecipeId}
+          onStartCook={(recipe) => setCookModeRecipe(recipe)}
+          onGoToShopping={() => setTab('shopping')}
+        />}
+        {tab === 'recipes' && <RecipesTab recipes={filteredRecipes} favourites={data.favourites} week={data.week} onOpen={setOpenRecipeId} onToggleFav={toggleFav} isEmpty={data.recipes.length === 0} onOpenDiscover={() => setDiscoveryOpen(true)} />}
         {tab === 'week' && <WeekTab week={data.week} recipes={data.recipes} onOpen={setOpenRecipeId} onUnassign={(day, mealSlot) => setDaySlot(day, mealSlot, null)} onMarkLeftover={markLeftover} onMarkSkipped={markSkipped} onOpenTemplates={() => setTemplatesOpen(true)} onOpenTimeline={() => setTimelineOpen(true)} />}
-        {tab === 'shopping' && <ShoppingTab data={data} onToggleCheck={toggleCheck} onReorderAisles={reorderAisles} onAddCustom={addCustomItem} onDeleteCustom={deleteCustomItem} />}
+        {tab === 'shopping' && <ShoppingTab
+          data={data} onToggleCheck={toggleCheck} onReorderAisles={reorderAisles} onAddCustom={addCustomItem} onDeleteCustom={deleteCustomItem}
+          onClearChecks={clearChecks}
+          syncStatus={syncStatus} hasSupabase={!!supabase} lastSyncedAt={lastSyncedAt} onForceSync={forceSync}
+          onOpenTools={() => setSettingsOpen(true)}
+        />}
         {tab === 'pantry' && <PantryTab recipes={data.recipes} pantry={data.pantry} onToggle={togglePantry} onOpenRecipe={setOpenRecipeId} onInventOpen={() => setInventOpen(true)} onFridgeOpen={() => setFridgeOpen(true)} />}
       </main>
 
       <nav className="mp-bottom-nav">
-        <NavBtn icon={<ChefHat size={20} />} label="Recipes" active={tab === 'recipes'} onClick={() => setTab('recipes')} />
-        <NavBtn icon={<Calendar size={20} />} label="Week" active={tab === 'week'} onClick={() => setTab('week')} badge={weekCount || null} />
-        <NavBtn icon={<ShoppingBasket size={20} />} label="Shopping" active={tab === 'shopping'} onClick={() => setTab('shopping')} />
-        <NavBtn icon={<Package size={20} />} label="Pantry" active={tab === 'pantry'} onClick={() => setTab('pantry')} />
+        <div className="mp-dock">
+          <NavBtn icon={<Sun size={18} />} label="Today" active={tab === 'today'} onClick={() => setTab('today')} />
+          <NavBtn icon={<BookOpen size={18} />} label="Recipes" active={tab === 'recipes'} onClick={() => setTab('recipes')} />
+          <NavBtn icon={<Calendar size={18} />} label="Week" active={tab === 'week'} onClick={() => setTab('week')} />
+          <NavBtn icon={<ShoppingBag size={18} />} label="Shop" active={tab === 'shopping'} onClick={() => setTab('shopping')} badge={shoppingSummary.pending || null} />
+          <NavBtn icon={<Package size={18} />} label="Pantry" active={tab === 'pantry'} onClick={() => setTab('pantry')} />
+        </div>
       </nav>
 
       {openRecipe && (
@@ -3336,9 +3399,14 @@ export default function App() {
           onForceSync={forceSync}
           onTestWrite={testWrite}
           onHardResync={hardResyncFromServer}
-          theme={data.theme || 'terracotta'}
+          theme={data.theme || 'auto'}
           onSetTheme={(t) => setData(d => ({ ...d, theme: t }))}
           onOpenCookHistory={() => { setSettingsOpen(false); setCookHistoryOpen(true); }}
+          onInventOpen={() => { setSettingsOpen(false); setInventOpen(true); }}
+          onFridgeOpen={() => { setSettingsOpen(false); setFridgeOpen(true); }}
+          onOpenTimeline={() => { setSettingsOpen(false); setTimelineOpen(true); }}
+          onOpenTemplates={() => { setSettingsOpen(false); setTemplatesOpen(true); }}
+          syncStatus={syncStatus}
         />
       )}
 
@@ -3411,7 +3479,7 @@ function SyncDot({ status, hasSupabase, lastSyncedAt, onForceSync }) {
   if (!hasSupabase) return null;
   const map = {
     idle:    { cls: 'mp-sync-idle',    title: 'Connecting…' },
-    syncing: { cls: 'mp-sync-syncing', title: 'Syncing…' },
+    syncing: { cls: 'mp-sync-saving',  title: 'Saving…' },
     synced:  { cls: 'mp-sync-synced',  title: 'Synced — tap to refresh' },
     offline: { cls: 'mp-sync-offline', title: 'Offline — tap to retry' },
   };
@@ -3428,12 +3496,12 @@ function SyncDot({ status, hasSupabase, lastSyncedAt, onForceSync }) {
 
   return (
     <button
-      className={`mp-sync-dot mp-sync-dot-btn ${cls}`}
+      className="mp-sync-dot-hit"
       title={tooltip}
       onClick={onForceSync}
       aria-label={tooltip}
     >
-      {status === 'syncing' && <RefreshCw size={10} className="mp-sync-spin" />}
+      <span className={`mp-sync-dot ${cls}`} />
     </button>
   );
 }
@@ -3469,8 +3537,160 @@ function NavBtn({ icon, label, active, onClick, badge }) {
   );
 }
 
-function RecipesTab({ recipes, favourites, onOpen, onToggleFav, isEmpty, onOpenDiscover }) {
+const SLOT_TIMES = {
+  breakfast: { h: 8,  m: 0,  label: 'Breakfast' },
+  lunch:     { h: 13, m: 0,  label: 'Lunch' },
+  snack:     { h: 16, m: 0,  label: 'Snack' },
+  dinner:    { h: 19, m: 30, label: 'Dinner' },
+};
+
+function formatSlotTime(slotId) {
+  const t = SLOT_TIMES[slotId];
+  return `${String(t.h).padStart(2, '0')}:${String(t.m).padStart(2, '0')}`;
+}
+
+function slotMinutes(slotId) {
+  const t = SLOT_TIMES[slotId];
+  return t.h * 60 + t.m;
+}
+
+function describeSlot(entry, recipes) {
+  if (!entry) return { text: 'Nothing planned', empty: true };
+  if (entry.isSkipped) return { text: 'Eating out', skipped: true };
+  if (entry.isLeftover) return { text: `${entry.recipeName || 'Leftovers'} — leftovers`, leftover: true };
+  const recipe = recipes.find(r => r.id === entry.recipeId);
+  return { text: recipe?.name || 'Recipe', recipe };
+}
+
+function TodayTab({ data, syncStatus, hasSupabase, lastSyncedAt, onForceSync, shoppingSummary, onOpenTools, onOpenRecipe, onStartCook, onGoToShopping }) {
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
+  const nowMinutes = hour * 60 + now.getMinutes();
+
+  const todayIdx = now.getDay() === 0 ? 6 : now.getDay() - 1;
+  const todayKey = DAYS[todayIdx];
+  const tomorrowKey = DAYS[(todayIdx + 1) % 7];
+
+  const orderedSlots = MEAL_SLOTS
+    .map(slotId => ({ slotId, entry: data.week[todayKey]?.[slotId] || null }))
+    .sort((a, b) => slotMinutes(a.slotId) - slotMinutes(b.slotId));
+
+  const pastSlots = orderedSlots.filter(s => slotMinutes(s.slotId) < nowMinutes && s.entry);
+  const nextSlot = orderedSlots.find(s => slotMinutes(s.slotId) >= nowMinutes && s.entry);
+
+  const tomorrowSlot = MEAL_SLOTS
+    .map(slotId => ({ slotId, entry: data.week[tomorrowKey]?.[slotId] || null }))
+    .sort((a, b) => slotMinutes(a.slotId) - slotMinutes(b.slotId))
+    .find(s => s.entry && !s.entry.isSkipped);
+
+  const shopPct = shoppingSummary.total > 0 ? Math.round(((shoppingSummary.total - shoppingSummary.pending) / shoppingSummary.total) * 100) : 100;
+  const shopSummaryText = shoppingSummary.pending > 0
+    ? `${shoppingSummary.pending} ${shoppingSummary.pending === 1 ? 'item' : 'items'} left to get`
+    : 'All done';
+
+  const nextDesc = nextSlot ? describeSlot(nextSlot.entry, data.recipes) : null;
+
+  return (
+    <div className="mp-today">
+      <div className="mp-today-header">
+        <div>
+          <div className="mp-meta">{getDateLabel()}</div>
+          <h1 className="mp-display mp-today-greeting">{greeting}</h1>
+        </div>
+        <div className="mp-header-actions">
+          <SyncDot status={syncStatus} hasSupabase={hasSupabase} lastSyncedAt={lastSyncedAt} onForceSync={onForceSync} />
+          <button className="mp-icon-btn" onClick={onOpenTools} title="Tools"><SlidersHorizontal size={18} /></button>
+        </div>
+      </div>
+
+      <div className="mp-today-timeline">
+        <div className="mp-today-rail" />
+
+        {pastSlots.map(({ slotId, entry }) => {
+          const d = describeSlot(entry, data.recipes);
+          return (
+            <div className="mp-timeline-row" key={slotId}>
+              <span className="mp-timeline-dot-wrap"><span className="mp-timeline-dot mp-timeline-dot-past" /></span>
+              <div className="mp-timeline-content">
+                <div className="mp-timeline-label">{formatSlotTime(slotId)} · {SLOT_TIMES[slotId].label}</div>
+                <div className="mp-timeline-past-text">{d.text}</div>
+              </div>
+            </div>
+          );
+        })}
+
+        {nextSlot && (
+          <div className="mp-timeline-row">
+            <span className="mp-timeline-dot-wrap"><span className="mp-timeline-dot mp-timeline-dot-next" /></span>
+            <div className="mp-timeline-content">
+              <div className="mp-timeline-label mp-timeline-label-next">
+                {formatSlotTime(nextSlot.slotId)} · {nextSlot.slotId === 'dinner' ? 'Tonight' : SLOT_TIMES[nextSlot.slotId].label}
+              </div>
+              {nextDesc.recipe ? (
+                <div className="mp-tonight-card">
+                  <div
+                    className={`mp-tonight-photo ${!nextDesc.recipe.photo ? 'mp-photo-stripe' : ''}`}
+                    style={nextDesc.recipe.photo ? { backgroundImage: `url(${nextDesc.recipe.photo})` } : undefined}
+                  >
+                    {!nextDesc.recipe.photo && <span className="mp-photo-stripe-label">dish photo</span>}
+                    <span className="mp-tonight-scrim" />
+                    <span className="mp-tonight-chip">{nextDesc.recipe.time || ''}{(nextSlot.entry.servings || nextDesc.recipe.servings) ? ` · ×${nextSlot.entry.servings || nextDesc.recipe.servings}` : ''}</span>
+                    <span className="mp-tonight-title">{nextDesc.recipe.name}</span>
+                  </div>
+                  <div className="mp-tonight-actions">
+                    <button className="mp-tonight-btn-primary" onClick={() => onStartCook(nextDesc.recipe)}>
+                      <Play size={15} fill="currentColor" /> Cook now
+                    </button>
+                    <button className="mp-tonight-btn-secondary" onClick={() => onOpenRecipe(nextDesc.recipe.id)}>Recipe</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mp-timeline-next-text">{nextDesc.text}</div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="mp-timeline-row">
+          <span className="mp-timeline-dot-wrap"><span className="mp-timeline-dot mp-timeline-dot-past" /></span>
+          <button className="mp-shopping-progress-row" onClick={onGoToShopping}>
+            <div className="mp-timeline-label">Shopping</div>
+            <div className="mp-shopping-progress-text">{shopSummaryText}</div>
+            <div className="mp-shopping-progress-track"><div className="mp-shopping-progress-fill" style={{ width: `${shopPct}%` }} /></div>
+          </button>
+        </div>
+
+        <div className="mp-timeline-row mp-timeline-row-last">
+          <span className="mp-timeline-dot-wrap"><span className="mp-timeline-dot mp-timeline-dot-hollow" /></span>
+          <div className="mp-timeline-content">
+            <div className="mp-timeline-label">Tomorrow</div>
+            {tomorrowSlot ? (
+              <div className="mp-timeline-tomorrow-text">
+                {describeSlot(tomorrowSlot.entry, data.recipes).text} <span className="mp-timeline-tomorrow-slot">· {SLOT_TIMES[tomorrowSlot.slotId].label.toLowerCase()}</span>
+              </div>
+            ) : (
+              <div className="mp-timeline-tomorrow-text mp-timeline-tomorrow-empty">Nothing planned yet</div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecipesTab({ recipes, favourites, week, onOpen, onToggleFav, isEmpty, onOpenDiscover }) {
   if (isEmpty) return <div className="mp-empty"><div className="mp-display mp-empty-title">An empty kitchen.</div><p className="mp-empty-text">Tap + to add your first recipe.</p></div>;
+
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const todayKey = DAYS[now.getDay() === 0 ? 6 : now.getDay() - 1];
+  const tonightEntry = MEAL_SLOTS
+    .map(id => ({ id, entry: week?.[todayKey]?.[id] || null }))
+    .sort((a, b) => slotMinutes(a.id) - slotMinutes(b.id))
+    .find(s => slotMinutes(s.id) >= nowMinutes && s.entry?.recipeId && !s.entry.isLeftover && !s.entry.isSkipped);
+  const tonightRecipeId = tonightEntry?.entry.recipeId || null;
+
   return (
     <>
       <div style={{padding:'0 16px 12px'}}>
@@ -3486,17 +3706,15 @@ function RecipesTab({ recipes, favourites, onOpen, onToggleFav, isEmpty, onOpenD
       {recipes.length === 0 ? (
         <div className="mp-empty"><div className="mp-display mp-empty-title">Nothing matches.</div><p className="mp-empty-text">Try clearing your search or filters.</p></div>
       ) : (
-        <div className="mp-recipe-list">
-          {recipes.map(r => <RecipeCard key={r.id} recipe={r} isFav={favourites.includes(r.id)} onOpen={() => onOpen(r.id)} onToggleFav={() => onToggleFav(r.id)} />)}
+        <div className="mp-recipe-grid">
+          {recipes.map(r => <RecipeCard key={r.id} recipe={r} isFav={favourites.includes(r.id)} isHero={r.id === tonightRecipeId} onOpen={() => onOpen(r.id)} onToggleFav={() => onToggleFav(r.id)} />)}
         </div>
       )}
     </>
   );
 }
 
-function RecipeCard({ recipe, isFav, onOpen, onToggleFav }) {
-  const mealTypeLabel = MEAL_TYPES.find(m => m.id === recipe.mealType);
-
+function RecipeCard({ recipe, isFav, isHero, onOpen, onToggleFav }) {
   // Smart suggestion badge — show if the recipe hasn't been cooked recently
   // but has been cooked at least once before (we know they like it).
   const cookLog = recipe.cookLog || [];
@@ -3506,59 +3724,38 @@ function RecipeCard({ recipe, isFav, onOpen, onToggleFav }) {
     const daysSince = Math.floor((Date.now() - new Date(lastCook.date).getTime()) / 86400000);
     const avgRating = cookLog.reduce((s, e) => s + (e.rating || 0), 0) / cookLog.length;
     if (daysSince >= 28 && avgRating >= 3.5) {
-      staleBadge = { text: `${Math.floor(daysSince / 7)}w ago`, hot: avgRating >= 4.5 };
+      staleBadge = { text: `${Math.floor(daysSince / 7)}w ago` };
     } else if (daysSince <= 3) {
-      staleBadge = { text: 'just cooked', recent: true };
+      staleBadge = { text: 'just cooked' };
     }
   }
+  const meta = [recipe.cuisine, recipe.time || `serves ${recipe.servings}`].filter(Boolean).join(' · ');
 
   return (
-    <article className="mp-card" onClick={onOpen} role="button">
-      {recipe.photo ? (
-        <div className="mp-card-photo" style={{ backgroundImage: `url(${recipe.photo})` }}>
-          <button
-            className={`mp-fav-btn mp-fav-photo ${isFav ? 'mp-fav-on' : ''}`}
-            onClick={(e) => { e.stopPropagation(); onToggleFav(); }}
-            aria-label={isFav ? 'Unfavourite' : 'Favourite'}
-          >
-            <Star size={16} fill={isFav ? 'currentColor' : 'none'} />
-          </button>
-          {staleBadge && (
-            <div className={`mp-stale-badge ${staleBadge.hot ? 'mp-stale-hot' : ''} ${staleBadge.recent ? 'mp-stale-recent' : ''}`}>
-              {staleBadge.hot ? '★ ' : staleBadge.recent ? '✓ ' : '↻ '}{staleBadge.text}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="mp-card-stripe" style={{ background: getCardColor(recipe.id) }} />
+    <div
+      className={`mp-rcard ${isHero ? 'mp-rcard-hero' : ''} ${!recipe.photo ? 'mp-photo-stripe' : ''}`}
+      style={recipe.photo ? { backgroundImage: `url(${recipe.photo})` } : undefined}
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+    >
+      <span className="mp-rcard-scrim" />
+      {(isHero || staleBadge) && (
+        <span className="mp-rcard-badge">{isHero ? 'ON TONIGHT' : staleBadge.text}</span>
       )}
-      <div className="mp-card-body">
-        <div className="mp-card-top">
-          <div className="mp-card-meta">{recipe.cuisine || 'Recipe'} · {recipe.time || `serves ${recipe.servings}`}</div>
-          {!recipe.photo && (
-            <button
-              className={`mp-fav-btn ${isFav ? 'mp-fav-on' : ''}`}
-              onClick={(e) => { e.stopPropagation(); onToggleFav(); }}
-              aria-label={isFav ? 'Unfavourite' : 'Favourite'}
-            >
-              <Star size={16} fill={isFav ? 'currentColor' : 'none'} />
-            </button>
-          )}
-        </div>
-        <h2 className="mp-display mp-card-title">{recipe.name}</h2>
-        <div className="mp-card-bottom">
-          {recipe.tags?.length > 0 && (
-            <div className="mp-tag-row">
-              {recipe.tags.slice(0, 3).map(t => <span className="mp-tag" key={t}>{t}</span>)}
-              {recipe.tags.length > 3 && <span className="mp-tag mp-tag-more">+{recipe.tags.length - 3}</span>}
-            </div>
-          )}
-          {mealTypeLabel && mealTypeLabel.id !== 'dinner' && (
-            <span className="mp-meal-badge">{mealTypeLabel.label}</span>
-          )}
-        </div>
-      </div>
-    </article>
+      <button
+        className={`mp-rcard-fav ${isFav ? 'mp-rcard-fav-on' : ''}`}
+        onClick={(e) => { e.stopPropagation(); onToggleFav(); }}
+        aria-label={isFav ? 'Unfavourite' : 'Favourite'}
+      >
+        <Star size={15} fill={isFav ? 'currentColor' : 'none'} />
+      </button>
+      <span className="mp-rcard-text">
+        <span className={`mp-rcard-title ${isHero ? 'mp-rcard-title-hero' : ''}`}>{recipe.name}</span>
+        {meta && <span className="mp-rcard-meta">{meta}</span>}
+      </span>
+    </div>
   );
 }
 
@@ -3685,7 +3882,7 @@ Keep observations and suggestions to 2-4 items each. Be kind. If everything look
           )}
         </div>
       )}
-      {reviewError && <div className="mp-tiny" style={{color:'#B91C1C', padding:'8px 16px'}}>{reviewError}</div>}
+      {reviewError && <div className="mp-tiny" style={{color:'var(--danger)', padding:'8px 16px'}}>{reviewError}</div>}
 
       {DAYS.map((day, dayIdx) => {
         const daySlots = week[day] || emptyDaySlots();
@@ -3797,16 +3994,15 @@ Keep observations and suggestions to 2-4 items each. Be kind. If everything look
   );
 }
 
-function ShoppingTab({ data, onToggleCheck, onReorderAisles, onAddCustom, onDeleteCustom }) {
+function ShoppingTab({ data, onToggleCheck, onReorderAisles, onAddCustom, onDeleteCustom, onClearChecks, syncStatus, hasSupabase, lastSyncedAt, onForceSync, onOpenTools }) {
   const [reordering, setReordering] = useState(false);
-  const [addingItem, setAddingItem] = useState(false);
-  const [newItem, setNewItem] = useState({ name: '', amount: '', unit: '', aisle: 'other' });
-  const [aisleSuggesting, setAisleSuggesting] = useState(false);
-  const [aisleManuallySet, setAisleManuallySet] = useState(false);
+  const [quickAddValue, setQuickAddValue] = useState('');
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceParsing, setVoiceParsing] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const [showCompleted, setShowCompleted] = useState(false);
+  const [manualAisle, setManualAisle] = useState(null);
+  const showEmoji = data.showShoppingEmoji !== false;
   const aisleOrder = data.aisleOrder || AISLES.map(a => a.id);
   const customItems = data.customShoppingItems || [];
 
@@ -3952,41 +4148,11 @@ Return ONLY the JSON array.`
     }
   };
 
-  const handleAddItem = () => {
-    if (!newItem.name.trim()) return;
-    onAddCustom({ name: newItem.name.trim(), amount: newItem.amount, unit: newItem.unit, aisle: newItem.aisle });
-    setNewItem({ name: '', amount: '', unit: '', aisle: 'other' });
-    setAisleManuallySet(false);
-    setAddingItem(false);
-  };
-
-  // AI: ask Claude which aisle a typed item belongs in. Called manually via button.
-  const suggestAisle = async () => {
-    const itemName = newItem.name.trim();
-    if (!itemName || itemName.length < 2) return;
-    setAisleSuggesting(true);
-    try {
-      const aisleList = AISLES.map(a => `${a.id} (${a.label})`).join(', ');
-      const res = await fetch('/api/extract', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 30,
-          system: `You categorise grocery list items. Reply with ONLY the aisle id from this list (one word, nothing else): ${aisleList}. If unclear, reply: other`,
-          messages: [{ role: 'user', content: itemName }],
-        }),
-      });
-      const json = await res.json();
-      if (json.error) return;
-      const text = (json.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim().toLowerCase();
-      const validId = AISLES.find(a => a.id === text)?.id;
-      if (validId) {
-        setNewItem(i => ({ ...i, aisle: validId }));
-        setAisleManuallySet(true); // treat AI suggestion as locked-in so it doesn't get overridden
-      }
-    } catch (_) { /* fail silent */ }
-    finally { setAisleSuggesting(false); }
+  const submitQuickAdd = () => {
+    const name = quickAddValue.trim();
+    if (!name) return;
+    onAddCustom({ name, amount: '', unit: '', aisle: 'other' });
+    setQuickAddValue('');
   };
 
   // Toggle all units in a group at once
@@ -4002,7 +4168,7 @@ Return ONLY the JSON array.`
 
   if (reordering) {
     return (
-      <div className="mp-shopping">
+      <div className="mp-shopping mp-shop-reorder">
         <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1rem'}}>
           <div className="mp-shopping-meta">Tap arrows to match your store</div>
           <button className="mp-btn mp-btn-primary mp-btn-small" style={{flex:0}} onClick={() => setReordering(false)}>Done</button>
@@ -4030,149 +4196,179 @@ Return ONLY the JSON array.`
     );
   }
 
-  const orderedAisles = aisleOrder
+  const routeAisles = aisleOrder
     .map(id => AISLES.find(a => a.id === id))
     .filter(a => a && byAisle[a.id]?.length);
 
+  const firstPendingId = routeAisles.find(a => pending[a.id]?.length)?.id || null;
+  const currentAisleId = (manualAisle && pending[manualAisle]?.length) ? manualAisle : firstPendingId;
+  const currentAisle = routeAisles.find(a => a.id === currentAisleId) || null;
+  const currentIdx = routeAisles.findIndex(a => a.id === currentAisleId);
+
+  const upcomingAisles = [];
+  if (currentIdx >= 0) {
+    for (let i = 1; i <= routeAisles.length && upcomingAisles.length < 2; i++) {
+      const a = routeAisles[(currentIdx + i) % routeAisles.length];
+      if (a && pending[a.id]?.length) upcomingAisles.push(a);
+    }
+  }
+  const nextAisle = upcomingAisles[0] || null;
+
+  const shopPct = totalItems > 0 ? Math.round((totalCompleted / totalItems) * 100) : 100;
+  const shopHeadline = totalItems === 0
+    ? 'Empty list'
+    : totalPending === 0
+      ? 'All done'
+      : `${totalPending} to get${currentAisle ? ` — you're in ${currentAisle.label}` : ''}`;
+
   return (
-    <div className="mp-shopping">
-      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'0.75rem', gap:8}}>
-        <div className="mp-shopping-meta">
-          {totalItems === 0 ? 'Empty list' : `${totalPending} to get${totalCompleted > 0 ? ` · ${totalCompleted} done` : ''}`}
+    <div className="mp-shopping-ember">
+      <div className="mp-shop-sticky">
+        <div className="mp-shop-title-row">
+          <h1 className="mp-display mp-title">Shopping</h1>
+          <div className="mp-header-actions">
+            <SyncDot status={syncStatus} hasSupabase={hasSupabase} lastSyncedAt={lastSyncedAt} onForceSync={onForceSync} />
+            <button className="mp-icon-btn" onClick={() => setReordering(true)} title="Arrange aisles"><GripVertical size={18} /></button>
+            <button className="mp-icon-btn" onClick={onOpenTools} title="Tools"><SlidersHorizontal size={18} /></button>
+          </div>
         </div>
-        <div style={{display:'flex', gap:6}}>
-          <button className={`mp-icon-btn ${voiceListening ? 'mp-voice-active' : ''}`} style={{width:32, height:32}} onClick={startVoiceEntry} disabled={voiceParsing} title="Voice add">
-            {voiceParsing ? <RefreshCw size={16} className="mp-sync-spin" /> : <Mic size={16} />}
-          </button>
-          <button className="mp-icon-btn" style={{width:32, height:32}} onClick={() => setAddingItem(true)} title="Add custom item">
-            <Plus size={16} />
-          </button>
-          <button className="mp-icon-btn" style={{width:32, height:32}} onClick={() => setReordering(true)} title="Arrange aisles">
-            <GripVertical size={16} />
-          </button>
+        <div className="mp-shop-headline-row">
+          <span className="mp-shop-headline">{shopHeadline}</span>
+          <span className="mp-shop-count">{totalCompleted} / {totalItems}</span>
         </div>
+        <div className="mp-shopping-progress-track"><div className="mp-shopping-progress-fill" style={{ width: `${shopPct}%` }} /></div>
       </div>
 
-      {(voiceListening || voiceError) && (
-        <div className={`mp-voice-status ${voiceError.startsWith('✓') ? 'mp-voice-ok' : ''}`}>
-          {voiceListening ? <><Mic size={14} /> Listening… speak your items</> : voiceError}
-        </div>
-      )}
-
-      {addingItem && (
-        <div className="mp-custom-add">
+      <div className="mp-shop-body">
+        <div className="mp-shop-quickadd">
           <input
-            className="mp-input mp-input-name" autoFocus
-            placeholder="e.g. Toilet paper, batteries…"
-            value={newItem.name}
-            onChange={e => setNewItem(i => ({ ...i, name: e.target.value }))}
-            onKeyDown={e => e.key === 'Enter' && handleAddItem()}
+            className="mp-shop-quickadd-input"
+            placeholder="Add — e.g. bin bags, oat milk…"
+            value={quickAddValue}
+            onChange={e => setQuickAddValue(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && submitQuickAdd()}
           />
-          <div className="mp-custom-add-row">
-            <input className="mp-input mp-input-amount" type="number" step="0.1" placeholder="qty" value={newItem.amount} onChange={e => setNewItem(i => ({ ...i, amount: e.target.value }))} />
-            <input className="mp-input mp-input-unit" placeholder="unit" value={newItem.unit} onChange={e => setNewItem(i => ({ ...i, unit: e.target.value }))} />
-            <select className="mp-input mp-input-aisle" value={newItem.aisle} onChange={e => { setNewItem(i => ({ ...i, aisle: e.target.value })); setAisleManuallySet(true); }}>
-              {AISLES.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </select>
+          <button className={`mp-icon-btn ${voiceListening ? 'mp-voice-active' : ''}`} onClick={startVoiceEntry} disabled={voiceParsing} title="Voice add">
+            {voiceParsing ? <RefreshCw size={16} className="mp-sync-spin" /> : <Mic size={16} />}
+          </button>
+          <button className="mp-shop-quickadd-btn" onClick={submitQuickAdd} disabled={!quickAddValue.trim()} aria-label="Add item"><Plus size={20} /></button>
+        </div>
+
+        {(voiceListening || voiceError) && (
+          <div className={`mp-voice-status ${voiceError.startsWith('✓') ? 'mp-voice-ok' : ''}`}>
+            {voiceListening ? <><Mic size={14} /> Listening… speak your items</> : voiceError}
           </div>
-          {newItem.name.trim().length >= 2 && (
-            <button
-              type="button"
-              className="mp-ai-btn"
-              style={{marginTop:6}}
-              onClick={suggestAisle}
-              disabled={aisleSuggesting}
-            >
-              {aisleSuggesting ? <><RefreshCw size={11} className="mp-sync-spin" /> thinking…</> : <><Sparkles size={11} /> guess the aisle</>}
-            </button>
-          )}
-          <div style={{display:'flex', gap:8, marginTop:10}}>
-            <button className="mp-btn mp-btn-ghost" onClick={() => { setAddingItem(false); setNewItem({ name: '', amount: '', unit: '', aisle: 'other' }); setAisleManuallySet(false); }}>Cancel</button>
-            <button className={`mp-btn mp-btn-primary ${newItem.name.trim() ? '' : 'mp-btn-disabled'}`} disabled={!newItem.name.trim()} onClick={handleAddItem}>Add</button>
-          </div>
-        </div>
-      )}
+        )}
 
-      {totalItems === 0 && !addingItem && (
-        <div className="mp-empty" style={{padding:'2rem 1rem'}}>
-          <div className="mp-display mp-empty-title">Empty basket.</div>
-          <p className="mp-empty-text">Plan some meals or tap + to add household items.</p>
-        </div>
-      )}
-
-      {totalItems > 0 && totalPending === 0 && (
-        <div className="mp-empty" style={{padding:'2rem 1rem'}}>
-          <div className="mp-display mp-empty-title">All done! 🎉</div>
-          <p className="mp-empty-text">Tap "Show completed" below to review or un-tick anything.</p>
-        </div>
-      )}
-
-      {orderedAisles.filter(a => pending[a.id]).map(aisle => (
-        <section key={aisle.id} className="mp-aisle">
-          <h3 className="mp-aisle-label">{aisle.label}</h3>
-          <ul className="mp-aisle-list">
-            {pending[aisle.id].map(group => {
-              const hasMultipleUnits = group.units.length > 1;
+        {routeAisles.length > 0 && (
+          <div className="mp-route-strip">
+            {routeAisles.map(aisle => {
+              const isDone = !(pending[aisle.id]?.length);
+              const isCurrent = aisle.id === currentAisleId;
               return (
-                <li key={group.canon} className="mp-shopping-item" onClick={() => toggleGroup(group)}>
-                  <div className="mp-check">{/* unchecked */}</div>
-                  <div className="mp-shopping-text">
-                    <div className="mp-shopping-name">
-                      {group.name}
-                      {group.isCustom && <span className="mp-custom-pill">custom</span>}
-                    </div>
-                    {hasMultipleUnits ? (
-                      <div className="mp-shopping-sub">
-                        {group.units.map((u, i) => (
-                          <span key={u.key}>
-                            {i > 0 && <span style={{opacity:0.5}}> + </span>}
-                            {u.amount ? formatAmount(u.amount, u.unit) : (u.unit || '1')}
-                          </span>
-                        ))}
-                        {!group.isCustom && (
-                          <span className="mp-shopping-from">
-                            {' · '}
-                            {[...new Set(group.units.flatMap(u => u.recipes))].join(', ')}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="mp-shopping-sub">
-                        {group.units[0].amount ? formatAmount(group.units[0].amount, group.units[0].unit) : ''}
-                        {!group.isCustom && <span className="mp-shopping-from"> · {group.units[0].recipes.join(', ')}</span>}
-                      </div>
-                    )}
-                  </div>
-                  {group.isCustom && (
-                    <button className="mp-shopping-del" onClick={(e) => { e.stopPropagation(); onDeleteCustom(group.units[0].key); }}><Trash size={14} /></button>
-                  )}
-                </li>
+                <button
+                  key={aisle.id}
+                  className="mp-route-seg"
+                  title={aisle.label}
+                  onClick={() => setManualAisle(aisle.id)}
+                >
+                  <span className={`mp-route-bar ${isDone ? 'mp-route-bar-done' : isCurrent ? 'mp-route-bar-current' : ''}`} />
+                  <span className={`mp-route-label ${isDone ? 'mp-route-label-done' : isCurrent ? 'mp-route-label-current' : ''}`}>
+                    {aisle.label}{isDone ? ' ✓' : ''}
+                  </span>
+                </button>
               );
             })}
-          </ul>
-        </section>
-      ))}
+          </div>
+        )}
 
-      {totalCompleted > 0 && (
-        <div className="mp-completed-section">
-          <button className="mp-completed-toggle" onClick={() => setShowCompleted(s => !s)}>
-            <ChevronDown size={14} style={{transform: showCompleted ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.2s'}} />
-            {showCompleted ? 'Hide' : 'Show'} {totalCompleted} completed
-          </button>
-          {showCompleted && (
-            <ul className="mp-aisle-list mp-aisle-list-completed">
-              {completed.map(group => (
-                <li key={group.canon} className="mp-shopping-item mp-shopping-checked" onClick={() => toggleGroup(group)}>
-                  <div className="mp-check mp-check-on"><Check size={14} /></div>
-                  <div className="mp-shopping-text">
-                    <div className="mp-shopping-name">{group.name}{group.isCustom && <span className="mp-custom-pill">custom</span>}</div>
-                  </div>
-                </li>
+        {currentAisle && pending[currentAisle.id]?.length > 0 && (
+          <div className="mp-current-aisle-card">
+            <div className="mp-current-aisle-head">
+              <span className="mp-current-aisle-overline">You're in · {currentAisle.label}</span>
+              <span className="mp-current-aisle-count">{pending[currentAisle.id].length}</span>
+            </div>
+            <div className="mp-tile-grid">
+              {pending[currentAisle.id].map(group => {
+                const recipeCount = group.isCustom ? 0 : new Set(group.units.flatMap(u => u.recipes)).size;
+                const qtyLabel = group.units.length > 1
+                  ? group.units.map(u => u.amount ? formatAmount(u.amount, u.unit) : (u.unit || '')).filter(Boolean).join(' + ')
+                  : (group.units[0].amount ? formatAmount(group.units[0].amount, group.units[0].unit) : (group.units[0].unit || ''));
+                return (
+                  <button key={group.canon} className="mp-tile" onClick={() => toggleGroup(group)}>
+                    {group.isCustom && (
+                      <span className="mp-tile-del" onClick={(e) => { e.stopPropagation(); onDeleteCustom(group.units[0].key); }}><X size={11} /></span>
+                    )}
+                    {showEmoji && <span className="mp-tile-emoji">{getIngredientEmoji(group.name)}</span>}
+                    <span className="mp-tile-name">{group.name}</span>
+                    {qtyLabel && <span className="mp-tile-qty">{qtyLabel}</span>}
+                    {recipeCount > 1 && <span className="mp-tile-badge" title="Merged from multiple recipes">×{recipeCount}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {nextAisle && (
+              <button className="mp-current-aisle-next" onClick={() => setManualAisle(nextAisle.id)}>
+                Done here — next: {nextAisle.label} →
+              </button>
+            )}
+          </div>
+        )}
+
+        {upcomingAisles.length > 0 && (
+          <>
+            <div className="mp-upnext-label">Up next</div>
+            <div className="mp-upnext-list">
+              {upcomingAisles.map(aisle => (
+                <div key={aisle.id} className="mp-upnext-row">
+                  <span className="mp-upnext-text">
+                    <span className="mp-upnext-name">{aisle.label}</span>
+                    <span className="mp-upnext-items">{pending[aisle.id].map(g => g.name).join(', ')}</span>
+                  </span>
+                  <span className="mp-upnext-count">{pending[aisle.id].length}</span>
+                </div>
               ))}
-            </ul>
-          )}
-        </div>
-      )}
+            </div>
+          </>
+        )}
+
+        {totalItems === 0 && (
+          <div className="mp-empty" style={{ padding: '2rem 1rem' }}>
+            <div className="mp-display mp-empty-title">Empty basket.</div>
+            <p className="mp-empty-text">Plan some meals or add a household item above.</p>
+          </div>
+        )}
+
+        {totalItems > 0 && totalPending === 0 && (
+          <div className="mp-shop-alldone">
+            <div className="mp-shop-alldone-title">All done.</div>
+            <div className="mp-shop-alldone-sub">Everything's ticked — nice work.</div>
+          </div>
+        )}
+
+        {totalCompleted > 0 && (
+          <div className="mp-basket-section">
+            <div className="mp-basket-toprow">
+              <button className="mp-basket-toggle" onClick={() => setShowCompleted(s => !s)}>
+                <ChevronDown size={14} style={{ transform: showCompleted ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform .2s' }} />
+                {showCompleted ? 'Hide' : 'Show'} {totalCompleted} in the basket
+              </button>
+              <button className="mp-basket-untick" onClick={onClearChecks}>Un-tick all</button>
+            </div>
+            {showCompleted && (
+              <div className="mp-basket-list">
+                {completed.map(group => (
+                  <button key={group.canon} className="mp-basket-row" onClick={() => toggleGroup(group)}>
+                    <span className="mp-basket-check"><Check size={14} /></span>
+                    <span className="mp-basket-name">{group.name}{group.isCustom && <span className="mp-custom-pill">custom</span>}</span>
+                    <span className="mp-basket-qty">{group.units[0].amount ? formatAmount(group.units[0].amount, group.units[0].unit) : ''}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -4441,18 +4637,23 @@ All values per ONE serving. Numbers only, no units, rounded to whole numbers. Be
   const mealSlotLabel = MEAL_TYPES.find(m => m.id === mealSlot);
 
   return (
-    <div className="mp-sheet" onClick={onClose}>
-      <div className="mp-sheet-content" onClick={e => e.stopPropagation()}>
-        <header className="mp-sheet-header mp-sheet-header-safe">
-          <button className="mp-back" onClick={onClose} aria-label="Close"><ChevronLeft size={22} /></button>
-          <button className={`mp-fav-btn mp-fav-big ${isFav ? 'mp-fav-on' : ''}`} onClick={onToggleFav}>
-            <Star size={20} fill={isFav ? 'currentColor' : 'none'} />
-          </button>
-        </header>
+    <div className="mp-sheet mp-sheet-bottom" onClick={onClose}>
+      <div className="mp-sheet-content mp-sheet-content-bottom mp-detail-sheet" onClick={e => e.stopPropagation()}>
+        <div className={`mp-detail-photo ${!recipe.photo ? 'mp-photo-stripe' : ''}`} style={recipe.photo ? { backgroundImage: `url(${recipe.photo})` } : undefined}>
+          {!recipe.photo && <span className="mp-photo-stripe-label">dish photo</span>}
+          <span className="mp-detail-photo-scrim" />
+          <button className="mp-detail-photo-btn mp-detail-edit-btn" onClick={onEdit} aria-label="Edit recipe" title="Edit recipe"><Edit3 size={16} /></button>
+          <button className="mp-detail-photo-btn mp-detail-close-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <span className="mp-detail-photo-title">{recipe.name}</span>
+        </div>
 
         <div className="mp-sheet-body">
-          <div className="mp-meta">{recipe.cuisine || 'Recipe'} · {recipe.time || `serves ${recipe.servings}`}</div>
-          <h2 className="mp-display mp-sheet-title">{recipe.name}</h2>
+          <div className="mp-detail-toprow">
+            <div className="mp-meta">{recipe.cuisine || 'Recipe'} · {recipe.time || `serves ${recipe.servings}`}</div>
+            <button className={`mp-fav-btn ${isFav ? 'mp-fav-on' : ''}`} onClick={onToggleFav} aria-label={isFav ? 'Unfavourite' : 'Favourite'}>
+              <Star size={18} fill={isFav ? 'currentColor' : 'none'} />
+            </button>
+          </div>
 
           {recipe.tags?.length > 0 && <div className="mp-tag-row mp-tag-row-spacious">{recipe.tags.map(t => <span key={t} className="mp-tag">{t}</span>)}</div>}
 
@@ -4587,7 +4788,7 @@ All values per ONE serving. Numbers only, no units, rounded to whole numbers. Be
                 )}
               </>
             ) : nutritionError ? (
-              <div className="mp-tiny" style={{color:'#B91C1C'}}>{nutritionError}</div>
+              <div className="mp-tiny" style={{color:'var(--danger)'}}>{nutritionError}</div>
             ) : (
               <p style={{fontSize:13, color:'var(--ink-3)', fontStyle:'italic', margin:'4px 0 0'}}>
                 Tap "estimate" — Claude will guess the macros from the ingredients.
@@ -4625,7 +4826,7 @@ All values per ONE serving. Numbers only, no units, rounded to whole numbers. Be
                 <div className="mp-tiny" style={{marginTop:8, fontStyle:'italic'}}>Just a guide — eat what makes you happy.</div>
               </div>
             ) : healthError ? (
-              <div className="mp-tiny" style={{color:'#B91C1C'}}>{healthError}</div>
+              <div className="mp-tiny" style={{color:'var(--danger)'}}>{healthError}</div>
             ) : (
               <p style={{fontSize:13, color:'var(--ink-3)', fontStyle:'italic', margin:'4px 0 0'}}>
                 A 1-10 rating of nutritional balance with notes on what's good or worth knowing. Neutral, not preachy.
@@ -4662,7 +4863,7 @@ All values per ONE serving. Numbers only, no units, rounded to whole numbers. Be
                 <button className={`mp-btn mp-btn-primary ${swapLoading ? 'mp-btn-disabled' : ''}`} disabled={swapLoading} onClick={fetchSwap}>
                   {swapLoading ? <><RefreshCw size={14} className="mp-sync-spin" /> Adapting…</> : <>Adapt to {swapDiet}</>}
                 </button>
-                {swapError && <div className="mp-tiny" style={{color:'#B91C1C', marginTop:8}}>{swapError}</div>}
+                {swapError && <div className="mp-tiny" style={{color:'var(--danger)', marginTop:8}}>{swapError}</div>}
               </>
             )}
             {swapResult && (
@@ -4736,8 +4937,7 @@ All values per ONE serving. Numbers only, no units, rounded to whole numbers. Be
           )}
 
           <div className="mp-sheet-actions">
-            <button className="mp-btn mp-btn-ghost" onClick={onEdit}><Edit3 size={16} /> Edit</button>
-            <button className="mp-btn mp-btn-danger" onClick={onDelete}><Trash2 size={16} /> Delete</button>
+            <button className="mp-btn mp-btn-danger" onClick={onDelete}><Trash2 size={16} /> Delete recipe</button>
           </div>
         </div>
 
@@ -4886,17 +5086,18 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
   // Log sheet overlay
   if (showLog) {
     return (
-      <div className="mp-cookmode">
+      <div className="mp-cookmode ember-night">
         <div className="mp-cookmode-log-sheet">
           <div className="mp-cookmode-log-emoji">🍽️</div>
-          <h2 className="mp-display" style={{color:'white', fontSize:28, marginBottom:6}}>How did it go?</h2>
+          <h2 className="mp-display" style={{color:'var(--ink)', fontFamily:"'Fraunces', serif", fontStyle:'italic', fontWeight:400, fontSize:28, marginBottom:6}}>How did it go?</h2>
           <div className="mp-cookmode-stars">
             {[1,2,3,4,5].map(n => (
               <button key={n} className="mp-cookmode-star-btn" onClick={() => setLogRating(n)}>
-                <Star size={32} fill={n <= logRating ? 'currentColor' : 'none'} style={{color: n <= logRating ? '#F59E0B' : 'rgba(255,255,255,0.3)'}} />
+                <Star size={32} fill={n <= logRating ? 'currentColor' : 'none'} style={{color: n <= logRating ? 'var(--ai)' : 'rgba(var(--ink-rgb),0.3)'}} />
               </button>
             ))}
           </div>
+          <p style={{fontSize:12, color:'var(--meta)', marginBottom:16}}>Logged to cook history — syncs to both phones</p>
           <textarea
             className="mp-cookmode-log-note"
             placeholder="Any notes for next time? (optional)"
@@ -4904,7 +5105,7 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
             onChange={e => setLogNote(e.target.value)}
             rows={3}
           />
-          <button className="mp-cookmode-nav-btn mp-cookmode-nav-done" style={{width:'100%', margin:'8px 0 0'}} onClick={handleSaveLog}>
+          <button className="mp-cookmode-nav-btn mp-cookmode-nav-done" style={{flex:'none', width:'100%', margin:'8px 0 0'}} onClick={handleSaveLog}>
             <Check size={18} /> Save & finish
           </button>
           <button className="mp-cookmode-skip-btn" onClick={onClose}>Skip</button>
@@ -4914,14 +5115,9 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
   }
 
   return (
-    <div className="mp-cookmode">
+    <div className="mp-cookmode ember-night">
       <div className="mp-cookmode-header">
-        <div>
-          <div className="mp-cookmode-recipe-name">{recipe.name}</div>
-          <div className="mp-cookmode-progress">
-            {steps.length > 0 ? `Step ${step + 1} of ${steps.length}` : 'No steps'}
-          </div>
-        </div>
+        <div className="mp-cookmode-recipe-name">{recipe.name}</div>
         <div style={{display:'flex', gap:8, alignItems:'center'}}>
           {steps.length > 0 && (
             <button
@@ -4940,18 +5136,41 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
         <div className="mp-diag-error" style={{margin:'0 16px 8px'}}>{expandError}</div>
       )}
 
-      {steps.length > 0 && (
-        <div className="mp-cookmode-bar">
-          <div className="mp-cookmode-bar-fill" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
-        </div>
-      )}
+      {steps.length > 0 && (() => {
+        const r = 52, circumference = 2 * Math.PI * r;
+        const fraction = (step + 1) / steps.length;
+        return (
+          <div className="mp-cookmode-arc-wrap">
+            <div style={{position:'relative', width:112, height:112}}>
+              <svg width="112" height="112" viewBox="0 0 112 112">
+                <circle className="mp-cookmode-arc-track" cx="56" cy="56" r={r} strokeWidth="6" />
+                <circle
+                  className="mp-cookmode-arc-fill"
+                  cx="56" cy="56" r={r} strokeWidth="6"
+                  strokeLinecap="round"
+                  style={{
+                    strokeDasharray: circumference,
+                    strokeDashoffset: circumference * (1 - fraction),
+                    transform: 'rotate(-90deg)',
+                    transformOrigin: '56px 56px',
+                  }}
+                />
+              </svg>
+              <div className="mp-cookmode-arc-center">
+                <span className="mp-cookmode-arc-num">{step + 1} / {steps.length}</span>
+                <span className="mp-cookmode-arc-label">Steps</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="mp-cookmode-body" onClick={() => setActiveIng(null)}>
         {steps.length === 0 ? (
           <div className="mp-cookmode-empty">
             <UtensilsCrossed size={48} style={{opacity:0.3, marginBottom:16}} />
             <div style={{fontSize:22, fontWeight:500, marginBottom:8}}>No steps yet</div>
-            <p style={{color:'rgba(255,255,255,0.6)', fontSize:15, lineHeight:1.6}}>Add cooking steps to this recipe in the editor.</p>
+            <p style={{color:'rgba(var(--ink-rgb),0.6)', fontSize:15, lineHeight:1.6}}>Add cooking steps to this recipe in the editor.</p>
           </div>
         ) : (
           <>
@@ -4993,12 +5212,12 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
                   </div>
                 ) : (
                   <>
-                    <div style={{fontSize:11, color:'#F59E0B', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:4, fontWeight:600}}>
+                    <div style={{fontSize:11, color:'var(--ai)', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:4, fontWeight:600}}>
                       substitute for {subResult.ingredient}
                     </div>
                     <div>{subResult.text}</div>
                     <button
-                      style={{background:'transparent', border:'none', color:'rgba(255,255,255,0.5)', fontSize:11, marginTop:6, cursor:'pointer', padding:0, fontFamily:'inherit'}}
+                      style={{background:'transparent', border:'none', color:'rgba(var(--ink-rgb),0.5)', fontSize:11, marginTop:6, cursor:'pointer', padding:0, fontFamily:'inherit'}}
                       onClick={() => setSubResult(null)}
                     >dismiss</button>
                   </>
@@ -5048,7 +5267,7 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
         {showIngredients && (
           <ul className="mp-cookmode-ing-list">
             {recipe.ingredients.map((ing, i) => (
-              <li key={i}><span style={{color:'rgba(255,255,255,0.45)', minWidth:80, display:'inline-block'}}>{formatAmount(ing.amount, ing.unit)}</span>{ing.name}</li>
+              <li key={i}><span style={{color:'var(--accent-hi)', fontFamily:'ui-monospace, Menlo, monospace', minWidth:80, display:'inline-block'}}>{formatAmount(ing.amount, ing.unit)}</span>{ing.name}</li>
             ))}
           </ul>
         )}
@@ -5056,12 +5275,12 @@ Return ONLY a JSON array of strings, one per step. No markdown, no preamble. Exa
 
       {steps.length > 0 && (
         <div className="mp-cookmode-nav">
-          <button className={`mp-cookmode-nav-btn ${step === 0 ? 'disabled' : ''}`} onClick={() => setStep(s => Math.max(0, s - 1))} disabled={step === 0}>
-            <ChevronLeft size={22} /> Prev
+          <button className="mp-cookmode-prev-circle" onClick={() => setStep(s => Math.max(0, s - 1))} disabled={step === 0} aria-label="Previous step">
+            <ChevronLeft size={22} />
           </button>
           {step < steps.length - 1 ? (
-            <button className="mp-cookmode-nav-btn mp-cookmode-nav-next" onClick={() => { setStep(s => s + 1); setActiveIng(null); }}>
-              Next <ChevronRight size={22} />
+            <button className="mp-cookmode-nav-btn mp-cookmode-nav-next" onClick={() => { setStep(s => Math.min(steps.length - 1, s + 1)); setActiveIng(null); }}>
+              Next step <ChevronRight size={20} />
             </button>
           ) : (
             <button className="mp-cookmode-nav-btn mp-cookmode-nav-done" onClick={handleDone}>
@@ -5121,23 +5340,21 @@ function EditRecipeSheet({ recipe, onClose, onSave }) {
   return (
     <div className="mp-sheet" onClick={onClose}>
       <div className="mp-sheet-content" onClick={e => e.stopPropagation()}>
-        <header className="mp-sheet-header mp-sheet-header-safe">
-          <button className="mp-back" onClick={onClose}><X size={22} /></button>
-          <button className={`mp-btn mp-btn-primary mp-btn-small ${canSave ? '' : 'mp-btn-disabled'}`} disabled={!canSave} onClick={handleSave}>Save</button>
+        <header className="mp-editor-header mp-sheet-header-safe">
+          <button className="mp-detail-photo-btn mp-editor-cancel" onClick={onClose} aria-label="Cancel"><X size={18} /></button>
+          <span className="mp-editor-header-title">{isNew ? 'New recipe' : 'Edit recipe'}</span>
+          <button className={`mp-save-pill ${canSave ? '' : 'mp-save-pill-disabled'}`} disabled={!canSave} onClick={handleSave}>Save</button>
         </header>
         <div className="mp-sheet-body">
-          <div className="mp-meta">{isNew ? 'New recipe' : 'Editing'}</div>
-          <h2 className="mp-display mp-sheet-title">{isNew ? 'Add a recipe' : form.name || 'Untitled'}</h2>
-
-          <section className="mp-sheet-section">
+          <section className="mp-sheet-section" style={{marginTop:4}}>
             <label className="mp-label">Name</label>
-            <input className="mp-input" value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Chickpea curry" />
+            <input className="mp-input mp-input-name-hero" value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Chickpea curry" />
           </section>
 
           <section className="mp-sheet-section mp-form-grid">
             <div><label className="mp-label">Cuisine</label><input className="mp-input" value={form.cuisine} onChange={e => setField('cuisine', e.target.value)} placeholder="Indian" /></div>
             <div><label className="mp-label">Time</label><input className="mp-input" value={form.time} onChange={e => setField('time', e.target.value)} placeholder="30 min" /></div>
-            <div><label className="mp-label">Servings</label><input className="mp-input" type="number" min="1" value={form.servings} onChange={e => setField('servings', e.target.value)} /></div>
+            <div><label className="mp-label">Serves</label><input className="mp-input" type="number" min="1" value={form.servings} onChange={e => setField('servings', e.target.value)} /></div>
           </section>
 
           <section className="mp-sheet-section">
@@ -5177,13 +5394,13 @@ function EditRecipeSheet({ recipe, onClose, onSave }) {
           <section className="mp-sheet-section">
             <div className="mp-pantry-section-head">
               <label className="mp-label">Ingredients</label>
-              <button className="mp-link" onClick={addIng}>+ add</button>
+              <button className="mp-link mp-link-accent" onClick={addIng}>＋ add</button>
             </div>
             <div className="mp-ing-edit-list">
               {form.ingredients.map((ing, i) => (
                 <div key={i} className="mp-ing-edit">
-                  <input className="mp-input mp-input-name" placeholder="ingredient" value={ing.name} onChange={e => setIng(i, 'name', e.target.value)} />
                   <input className="mp-input mp-input-amount" type="number" step="0.1" placeholder="qty" value={ing.amount} onChange={e => setIng(i, 'amount', e.target.value)} />
+                  <input className="mp-input mp-input-name" placeholder="ingredient" value={ing.name} onChange={e => setIng(i, 'name', e.target.value)} />
                   <input className="mp-input mp-input-unit" placeholder="unit" value={ing.unit} onChange={e => setIng(i, 'unit', e.target.value)} />
                   <select className="mp-input mp-input-aisle" value={ing.aisle} onChange={e => setIng(i, 'aisle', e.target.value)}>
                     {AISLES.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
@@ -5197,16 +5414,18 @@ function EditRecipeSheet({ recipe, onClose, onSave }) {
           <section className="mp-sheet-section">
             <div className="mp-pantry-section-head">
               <label className="mp-label">Cooking steps</label>
-              <button className="mp-link" onClick={addStep}>+ add step</button>
+              <button className="mp-link mp-link-accent" onClick={addStep}>＋ add step</button>
             </div>
-            {form.steps.length === 0 && (
+            {form.steps.length === 0 ? (
               <p style={{fontSize:13, color:'var(--ink-3)', fontStyle:'italic', margin:'4px 0'}}>No steps added yet. Steps power Cook Mode.</p>
+            ) : (
+              <p style={{fontSize:11, color:'var(--meta)', margin:'4px 0 8px'}}>These power Cook Mode — mention a duration (e.g. "simmer 12 minutes") to get an automatic timer.</p>
             )}
             <div className="mp-steps-list">
               {form.steps.map((s, i) => (
                 <div key={i} className="mp-step-edit">
                   <div className="mp-step-num">{i + 1}</div>
-                  <textarea className="mp-input mp-textarea" rows={2} placeholder={`Step ${i + 1}…`} value={s} onChange={e => setStep(i, e.target.value)} />
+                  <textarea className="mp-input mp-textarea mp-step-textarea" rows={2} placeholder={`Step ${i + 1}… e.g. "Simmer for 12 minutes"`} value={s} onChange={e => setStep(i, e.target.value)} />
                   <button className="mp-ing-del" onClick={() => removeStep(i)}><Trash size={14} /></button>
                 </div>
               ))}
@@ -5269,7 +5488,7 @@ function FilterSheet({ filters, setFilters, favourites, onClose }) {
 }
 
 // ── AI Recipe Import ──────────────────────────────────────────
-function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, householdId, hasSupabase, onTestWrite, onHardResync, onForceSync, theme, onSetTheme, onOpenCookHistory }) {
+function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, householdId, hasSupabase, onTestWrite, onHardResync, onForceSync, theme, onSetTheme, onOpenCookHistory, onInventOpen, onFridgeOpen, onOpenTimeline, onOpenTemplates, syncStatus }) {
   const [servings, setServings] = useState(defaultServings);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
@@ -5281,14 +5500,38 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
     return `${Math.floor(seconds / 3600)}h ago`;
   };
 
+  const TOOL_ROWS = [
+    { icon: <Sparkles size={16} />, ai: true, label: 'Invent a recipe', sub: 'Suggest dishes from your pantry', onClick: onInventOpen },
+    { icon: <Camera size={16} />, label: 'Snap the fridge', sub: 'Photo → pantry items', onClick: onFridgeOpen },
+    { icon: <Clock size={16} />, label: 'Cooking timeline', sub: 'Plan when each dish starts', onClick: onOpenTimeline },
+    { icon: <Bookmark size={16} />, label: 'Week templates', sub: 'Save and reuse whole weeks', onClick: onOpenTemplates },
+  ];
+
   return (
     <div className="mp-sheet mp-sheet-bottom" onClick={onClose}>
       <div className="mp-sheet-content mp-sheet-content-bottom" onClick={e => e.stopPropagation()}>
-        <header className="mp-sheet-header">
-          <h3 className="mp-display mp-filter-title">Settings</h3>
+        <div className="mp-tools-handle" />
+        <header className="mp-sheet-header mp-tools-header">
+          <div>
+            <h3 className="mp-display mp-tools-title">Tools</h3>
+            <p className="mp-tools-sub">power features live here</p>
+          </div>
           <button className="mp-back" onClick={onClose}><X size={20} /></button>
         </header>
         <div className="mp-sheet-body">
+          <section className="mp-sheet-section mp-tools-rows">
+            {TOOL_ROWS.map(row => (
+              <button key={row.label} className="mp-tools-row" onClick={row.onClick}>
+                <span className={`mp-tools-row-icon ${row.ai ? 'mp-tools-row-icon-ai' : ''}`}>{row.icon}</span>
+                <span className="mp-tools-row-text">
+                  <span className="mp-tools-row-label">{row.label}</span>
+                  <span className="mp-tools-row-sub">{row.sub}</span>
+                </span>
+                <ChevronRight size={16} style={{color:'var(--meta)', flexShrink:0}} />
+              </button>
+            ))}
+          </section>
+
           <section className="mp-sheet-section">
             <label className="mp-label">Default servings (your household size)</label>
             <p style={{fontSize:12, color:'var(--ink-2)', margin:'4px 0 12px', lineHeight:1.5}}>
@@ -5320,7 +5563,7 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
           <section className="mp-sheet-section">
             <label className="mp-label">Theme</label>
             <p style={{fontSize:12, color:'var(--ink-2)', margin:'4px 0 4px', lineHeight:1.5}}>
-              Change the app's colour scheme. Syncs across all your devices.
+              Auto follows your phone's light / dark setting. Syncs across all your devices.
             </p>
             <div className="mp-theme-grid">
               {THEMES.map(t => (
@@ -5329,8 +5572,8 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
                   className={`mp-theme-card ${theme === t.id ? 'mp-theme-card-on' : ''}`}
                   onClick={() => onSetTheme(t.id)}
                 >
-                  <div className="mp-theme-swatch" style={{background: t.preview}} />
-                  <div className="mp-theme-label">{t.emoji} {t.label}</div>
+                  <div className={`mp-theme-swatch ${t.swatchClass}`} />
+                  <div className="mp-theme-label">{t.label}</div>
                 </button>
               ))}
             </div>
@@ -5338,11 +5581,16 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
 
           <section className="mp-sheet-section">
             <div className="mp-pantry-section-head">
-              <h3 className="mp-aisle-label">Sync diagnostics</h3>
+              <h3 className="mp-aisle-label" style={{display:'flex', alignItems:'center', gap:8}}>
+                <Activity size={13} style={{color:'var(--ok)'}} />
+                Sync diagnostics
+                {hasSupabase && <span className={`mp-sync-dot mp-sync-${syncStatus === 'syncing' ? 'saving' : syncStatus}`} style={{marginLeft:2}} />}
+              </h3>
               <button className="mp-link" onClick={() => setShowDiagnostics(s => !s)}>
                 {showDiagnostics ? 'hide' : 'show details'}
               </button>
             </div>
+            <p className="mp-tools-row-sub" style={{margin:'-4px 0 8px'}}>household {householdId.slice(0, 8)}… · realtime {diagnostics.realtimeStatus} · synced {formatTime(diagnostics.lastSaveOk)}</p>
 
             <div className="mp-diag-list">
               <div className="mp-diag-row">
@@ -5404,7 +5652,7 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
               <button className="mp-btn mp-btn-ghost" onClick={onTestWrite}>
                 <Check size={14} /> Test write (verify round-trip)
               </button>
-              <button className="mp-btn mp-btn-ghost" onClick={onHardResync} style={{color: '#B91C1C'}}>
+              <button className="mp-btn mp-btn-ghost" onClick={onHardResync} style={{color: 'var(--danger)'}}>
                 <RotateCcw size={14} /> Hard reset: replace local with server
               </button>
             </div>
@@ -5423,6 +5671,10 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
               </div>
             </section>
           )}
+        </div>
+
+        <div className="mp-sheet-close-footer">
+          <button className="mp-sheet-close-btn" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>
@@ -5829,7 +6081,7 @@ For tags: quick|veggie|high-iron|high-protein|comfort|freezer-friendly|one-tray|
           )}
 
           {error && (
-            <div style={{background:'#FEE2E2',borderRadius:8,padding:'10px 12px',fontSize:13,color:'#B91C1C',marginTop:10,lineHeight:1.5}}>{error}</div>
+            <div style={{background:'rgba(var(--danger-rgb),.15)',borderRadius:8,padding:'10px 12px',fontSize:13,color:'var(--danger)',marginTop:10,lineHeight:1.5}}>{error}</div>
           )}
 
           {mode !== 'photo' && (
@@ -6073,7 +6325,7 @@ Be specific. Include preheat, prep, active cook, rest, plate-up. 6-12 entries.`;
               <button className={`mp-btn mp-btn-primary ${loading || !selected ? 'mp-btn-disabled' : ''}`} disabled={loading || !selected} onClick={buildTimeline}>
                 {loading ? <><RefreshCw size={14} className="mp-sync-spin" /> Building schedule…</> : <><Sparkles size={14} /> Build my timeline</>}
               </button>
-              {error && <div className="mp-tiny" style={{color:'#B91C1C', marginTop:8}}>{error}</div>}
+              {error && <div className="mp-tiny" style={{color:'var(--danger)', marginTop:8}}>{error}</div>}
 
               {timeline && (
                 <section className="mp-sheet-section" style={{marginTop:18}}>
@@ -6217,7 +6469,7 @@ Return ONLY a JSON array. No markdown, no preamble:
               <button className="mp-btn mp-btn-primary" onClick={generate}>
                 <Sparkles size={14} /> Show me 5 ideas
               </button>
-              {error && <div className="mp-tiny" style={{color:'#B91C1C', marginTop:8}}>{error}</div>}
+              {error && <div className="mp-tiny" style={{color:'var(--danger)', marginTop:8}}>{error}</div>}
             </>
           )}
 
@@ -6562,7 +6814,7 @@ No markdown, no preamble. Maximum 20 items.`,
                   </button>
                 )}
               </div>
-              {error && <div className="mp-tiny" style={{color:'#B91C1C', marginTop:8}}>{error}</div>}
+              {error && <div className="mp-tiny" style={{color:'var(--danger)', marginTop:8}}>{error}</div>}
             </>
           )}
 
