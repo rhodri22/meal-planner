@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+:root{--outer:#14100B;--bg:#211812;--bg-rgb:33,24,18;--bg-deep:#1B120C;--card:#2B211A;--card-rgb:43,33,26;--line:#3E3025;--line-rgb:62,48,37;--ink:#F5EAD9;--ink-rgb:245,234,217;--ink2:#E4D5C0;--meta:#C4AE94;--meta2:#CDBBA4;--meta2-rgb:205,187,164;--faint:#8F7B66;--accent:#E06844;--accent-rgb:224,104,68;--accent2:#C94F2D;--accent-hi:#E88D6B;--on-accent:#2A1109;--ai:#E8A63C;--ai-rgb:232,166,60;--ok:#9DBE77;--ok2:#7FA35C;--ok-rgb:157,190,119;--danger:#E0655A;--check:#6B584A;--stripe1:#372A1F;--stripe2:#3F3226}
+@media (prefers-color-scheme: light){:root{--outer:#E7DBC6;--bg:#F3EADC;--bg-rgb:243,234,220;--bg-deep:#EDE2D0;--card:#FBF5EA;--card-rgb:251,245,234;--line:#E2D5BF;--line-rgb:214,197,170;--ink:#2A1F16;--ink-rgb:42,31,22;--ink2:#4A3A2C;--meta:#6E5B48;--meta2:#584838;--meta2-rgb:88,72,56;--faint:#7A644E;--accent:#B4432A;--accent-rgb:180,67,42;--accent2:#9C3820;--accent-hi:#A03A22;--on-accent:#FFF8EE;--ai:#8A5A12;--ai-rgb:138,90,18;--ok:#4B662E;--ok2:#3D5526;--ok-rgb:75,102,46;--danger:#B3261E;--check:#B9A488;--stripe1:#EADDC3;--stripe2:#E1D2B4}}
+.ember-night{--bg:#211812;--bg-rgb:33,24,18;--bg-deep:#1B120C;--card:#2B211A;--card-rgb:43,33,26;--line:#3E3025;--line-rgb:62,48,37;--ink:#F5EAD9;--ink-rgb:245,234,217;--ink2:#E4D5C0;--meta:#C4AE94;--meta2:#CDBBA4;--meta2-rgb:205,187,164;--faint:#8F7B66;--accent:#E06844;--accent-rgb:224,104,68;--accent2:#C94F2D;--accent-hi:#E88D6B;--on-accent:#2A1109;--ai:#E8A63C;--ai-rgb:232,166,60;--ok:#9DBE77;--ok2:#7FA35C;--ok-rgb:157,190,119;--danger:#E0655A;--check:#6B584A}
+html,body{margin:0;padding:0;height:100%}
+body{background:var(--outer);font-family:'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent-hi)}a:hover{color:var(--accent-hi)}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ai);outline-offset:2px;border-radius:6px}
+input::placeholder{color:var(--faint)}
+@keyframes ember-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes ember-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+</style>
+</helmet>
+
+<div style="min-height:100dvh;display:flex;justify-content:center;background:var(--outer)">
+<div style="width:100%;max-width:430px;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;position:relative;overflow:hidden">
+
+  <!-- ============ TODAY ============ -->
+  <sc-if value="{{ isToday }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column" data-screen-label="Today">
+      <div style="padding:calc(16px + env(safe-area-inset-top)) 22px 4px;display:flex;align-items:flex-end;justify-content:space-between;flex:none">
+        <div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--meta);font-weight:600">{{ dateLabel }}</div>
+          <h1 style="font-family:'Fraunces',Georgia,serif;font-size:32px;line-height:1.05;margin:6px 0 0;font-weight:500;letter-spacing:-.02em;font-style:italic">Good evening.</h1>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;padding-bottom:4px">
+          <button onClick="{{ forceSync }}" title="{{ syncTitle }}" aria-label="{{ syncTitle }}" style="width:44px;height:44px;border-radius:50%;background:transparent;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><span style="width:10px;height:10px;border-radius:50%;background:{{ syncColor }};box-shadow:0 0 8px {{ syncGlow }};animation:{{ syncAnim }}"></span></button>
+          <button style="width:44px;height:44px;border-radius:50%;background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.15);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer" title="Tools" onClick="{{ openTools }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" y1="7" x2="10" y2="7"></line><line x1="6" y1="7" x2="3" y2="7"></line><line x1="21" y1="17" x2="14" y2="17"></line><line x1="10" y1="17" x2="3" y2="17"></line><circle cx="8" cy="7" r="2"></circle><circle cx="12" cy="17" r="2"></circle></svg></button>
+        </div>
+      </div>
+      <div style="flex:1;padding:14px 22px 20px;position:relative">
+        <div style="position:absolute;left:33px;top:20px;bottom:20px;width:1.5px;background:linear-gradient(var(--line),var(--line) 62%,transparent)"></div>
+        <div style="display:flex;gap:16px;position:relative;padding-bottom:18px">
+          <span style="width:24px;flex:none;display:flex;justify-content:center"><span style="width:9px;height:9px;border-radius:50%;background:var(--check);margin-top:7px"></span></span>
+          <span style="flex:1"><span style="display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--meta);font-weight:600">13:00 · Lunch</span><span style="display:block;font-family:'Fraunces',serif;font-size:16px;color:var(--meta2);font-style:italic;margin-top:2px;text-decoration:line-through;text-decoration-color:rgba(var(--meta2-rgb),.5)">Sausage Rigatoni — leftovers</span></span>
+        </div>
+        <div style="display:flex;gap:16px;position:relative;padding-bottom:18px">
+          <span style="width:24px;flex:none;display:flex;justify-content:center"><span style="width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px rgba(var(--accent-rgb),.8);margin-top:7px"></span></span>
+          <span style="flex:1">
+            <span style="display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-hi);font-weight:700">19:30 · Tonight</span>
+            <span style="display:block;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:8px">
+              <span style="display:block;height:150px;background:repeating-linear-gradient(45deg,var(--stripe1),var(--stripe1) 8px,var(--stripe2) 8px,var(--stripe2) 16px);position:relative">
+                <span style="position:absolute;inset:auto 0 0 0;height:70px;background:linear-gradient(transparent,rgba(27,19,13,.9))"></span>
+                <span style="position:absolute;left:14px;bottom:10px;right:14px;font-family:'Fraunces',serif;font-size:23px;font-weight:500;letter-spacing:-.01em;color:var(--ink)">Miso Salmon Traybake</span>
+                <span style="position:absolute;top:10px;right:12px;font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--ink);background:rgba(27,19,13,.65);padding:3px 8px;border-radius:999px">25 min · ×2</span>
+                <span style="position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--meta)">dish photo</span>
+              </span>
+              <span style="display:flex;gap:8px;padding:12px 14px 14px">
+                <button onClick="{{ cookTonight }}" style="flex:1.5;min-height:48px;background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 4px 18px rgba(var(--accent-rgb),.35)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg> Cook now</button>
+                <button onClick="{{ openTonightRecipe }}" style="flex:1;min-height:48px;background:transparent;color:var(--ink);border:1px solid rgba(var(--ink-rgb),.25);border-radius:12px;font-size:13.5px;font-weight:600;cursor:pointer">Recipe</button>
+              </span>
+            </span>
+          </span>
+        </div>
+        <div style="display:flex;gap:16px;position:relative;padding-bottom:16px">
+          <span style="width:24px;flex:none;display:flex;justify-content:center"><span style="width:9px;height:9px;border-radius:50%;background:var(--check);margin-top:7px"></span></span>
+          <button onClick="{{ goShop }}" style="flex:1;background:transparent;border:none;padding:0;text-align:left;cursor:pointer;color:inherit;min-height:44px">
+            <span style="display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--meta);font-weight:600">Shopping</span>
+            <span style="display:block;font-size:14px;color:var(--ink2);margin-top:3px">{{ shopSummary }}</span>
+            <span style="display:block;height:4px;background:var(--line);border-radius:2px;margin-top:8px"><span style="display:block;height:100%;width:{{ shopPct }};background:linear-gradient(90deg,var(--accent),var(--ai));border-radius:2px"></span></span>
+          </button>
+        </div>
+        <div style="display:flex;gap:16px;position:relative">
+          <span style="width:24px;flex:none;display:flex;justify-content:center"><span style="width:9px;height:9px;border-radius:50%;border:1.5px solid var(--check);margin-top:7px;box-sizing:border-box"></span></span>
+          <span style="flex:1"><span style="display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--meta);font-weight:600">Tomorrow</span><span style="display:block;font-family:'Fraunces',serif;font-size:16px;color:var(--ink2);margin-top:2px">Halloumi Grain Bowl <span style="font-size:12px;color:var(--meta);font-family:'DM Sans',sans-serif">· dinner</span></span></span>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ RECIPES ============ -->
+  <sc-if value="{{ isRecipes }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto" data-screen-label="Recipes">
+      <div style="padding:calc(16px + env(safe-area-inset-top)) 22px 10px;display:flex;align-items:flex-end;justify-content:space-between">
+        <h1 style="font-family:'Fraunces',serif;font-size:32px;line-height:1;margin:0;font-weight:500;letter-spacing:-.02em">Recipes<span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--meta);margin-left:10px;vertical-align:6px">{{ recipeCount }}</span></h1>
+        <button style="width:44px;height:44px;border-radius:50%;background:var(--accent);border:none;color:var(--on-accent);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(var(--accent-rgb),.35)" title="Add recipe" onClick="{{ newRecipe }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 22px 20px;align-content:start">
+        <sc-for list="{{ recipes }}" as="r" hint-placeholder-count="4">
+          <button onClick="{{ r.open }}" style="grid-column:{{ r.span }};display:block;border:none;padding:0;text-align:left;border-radius:16px;overflow:hidden;position:relative;height:{{ r.height }};background:repeating-linear-gradient(45deg,var(--stripe1),var(--stripe1) 8px,var(--stripe2) 8px,var(--stripe2) 16px);cursor:pointer;color:inherit;font-family:inherit">
+            <span style="position:absolute;inset:auto 0 0 0;height:76px;background:linear-gradient(transparent,rgba(27,19,13,.92))"></span>
+            <span style="position:absolute;left:12px;right:10px;bottom:10px"><span style="display:block;font-family:'Fraunces',serif;font-size:{{ r.titleSize }};font-weight:500;line-height:1.2;color:var(--ink)">{{ r.name }}</span><span style="display:block;font-size:11px;color:var(--meta2);margin-top:2px">{{ r.meta }}</span></span>
+            <sc-if value="{{ r.fav }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:8px;right:8px;color:var(--accent)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"></polygon></svg></span></sc-if>
+            <sc-if value="{{ r.badge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-hi);font-weight:700">{{ r.badge }}</span></sc-if>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ WEEK ============ -->
+  <sc-if value="{{ isWeek }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto" data-screen-label="Week">
+      <div style="padding:calc(16px + env(safe-area-inset-top)) 22px 12px;display:flex;align-items:flex-end;justify-content:space-between">
+        <h1 style="font-family:'Fraunces',serif;font-size:32px;line-height:1;margin:0;font-weight:500;letter-spacing:-.02em">The Week<span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--meta);margin-left:10px;vertical-align:6px">9 meals</span></h1>
+        <button style="min-height:44px;padding:0 16px;border-radius:999px;background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.15);color:var(--ink2);font-size:12.5px;font-weight:600;cursor:pointer">Fill ↻</button>
+      </div>
+      <div style="padding:0 22px 20px;display:flex;flex-direction:column;gap:10px">
+        <sc-for list="{{ weekDays }}" as="d" hint-placeholder-count="7">
+          <div style="background:var(--card);border:1px solid {{ d.border }};border-radius:16px;padding:12px 14px">
+            <div style="display:flex;align-items:baseline;gap:8px">
+              <span style="font-family:'Fraunces',serif;font-size:17px;font-weight:600">{{ d.day }}</span>
+              <sc-if value="{{ d.today }}" hint-placeholder-val="{{ false }}"><span style="font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:var(--accent);color:var(--on-accent);padding:2px 8px;border-radius:999px">today</span></sc-if>
+              <span style="margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--meta)">{{ d.count }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px">
+              <sc-for list="{{ d.meals }}" as="m" hint-placeholder-count="2">
+                <div style="display:flex;gap:10px;align-items:baseline;min-height:24px">
+                  <span style="font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--meta);min-width:52px;text-transform:uppercase">{{ m.slot }}</span>
+                  <span style="flex:1;font-family:'Fraunces',serif;font-size:15.5px;color:{{ m.color }};font-style:{{ m.style }}">{{ m.name }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <div style="padding:12px 14px;background:rgba(var(--ai-rgb),.08);border:1px solid rgba(var(--ai-rgb),.3);border-radius:14px;font-size:12.5px;color:var(--ink2);line-height:1.55;display:flex;gap:10px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="flex:none;margin-top:2px;color:var(--ai)"><path d="M12 3l1.9 5.8L20 12l-6.1 3.2L12 21l-1.9-5.8L4 12l6.1-3.2Z"></path></svg><span><strong style="color:var(--ink)">AI review</strong> — three heavy dinners Thu–Sat in a row; Sunday has no veg yet. Swap one for the grain bowl?</span></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ SHOPPING ============ -->
+  <sc-if value="{{ isShop }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:1;overflow-y:auto" data-screen-label="Shopping">
+      <div style="position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 82%,rgba(var(--bg-rgb),0));padding:calc(16px + env(safe-area-inset-top)) 22px 14px">
+        <div style="display:flex;align-items:flex-end;justify-content:space-between">
+          <h1 style="font-family:'Fraunces',serif;font-size:32px;line-height:1;margin:0;font-weight:500;letter-spacing:-.02em">Shopping</h1>
+          <button onClick="{{ forceSync }}" style="display:flex;align-items:center;gap:7px;background:transparent;border:none;cursor:pointer;color:var(--meta);font-size:11px;min-height:44px;padding:0 2px" title="{{ syncTitle }}"><span style="width:10px;height:10px;border-radius:50%;background:{{ syncColor }};box-shadow:0 0 8px {{ syncGlow }};animation:{{ syncAnim }}"></span>{{ syncLabel }}</button>
+        </div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:10px">
+          <span style="font-size:13px;color:var(--ink2);font-weight:600">{{ shopHeadline }}</span>
+          <span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--meta);white-space:nowrap">{{ doneCount }} / {{ totalCount }}</span>
+        </div>
+        <div style="height:5px;background:var(--line);border-radius:3px;margin-top:8px"><div style="height:100%;width:{{ shopPct }};background:linear-gradient(90deg,var(--accent),var(--ai));border-radius:3px;transition:width .3s ease"></div></div>
+      </div>
+
+      <div style="padding:2px 22px 20px">
+        <div style="display:flex;gap:8px;margin-bottom:16px">
+          <input value="{{ newItem }}" onInput="{{ onNewItem }}" onKeyDown="{{ onNewItemKey }}" placeholder="Add — e.g. bin bags, oat milk…" style="flex:1;min-height:48px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 18px;font-family:inherit;font-size:14px;color:var(--ink);outline-offset:2px">
+          <button onClick="{{ addCustom }}" aria-label="Add item" style="width:48px;height:48px;border-radius:50%;background:{{ addBtnBg }};border:none;color:var(--on-accent);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:background .15s"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+        </div>
+
+        <div style="display:flex;gap:5px;margin-bottom:14px">
+          <sc-for list="{{ route }}" as="seg" hint-placeholder-count="5">
+            <button onClick="{{ seg.jump }}" title="{{ seg.label }}" style="flex:1;background:transparent;border:none;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:44px;justify-content:center;min-width:0">
+              <span style="display:block;width:100%;height:3px;border-radius:2px;background:{{ seg.barBg }};box-shadow:{{ seg.barGlow }};transition:background .2s"></span>
+              <span style="display:block;width:100%;text-align:center;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:{{ seg.txtColor }};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ seg.short }}{{ seg.mark }}</span>
+            </button>
+          </sc-for>
+        </div>
+
+        <sc-if value="{{ hasCurrent }}" hint-placeholder-val="{{ true }}">
+          <div style="background:var(--card);border:1px solid rgba(var(--accent-rgb),.5);border-radius:20px;padding:14px;box-shadow:0 0 0 1px rgba(var(--accent-rgb),.2),0 8px 28px rgba(0,0,0,.35);margin-bottom:16px">
+            <div style="display:flex;align-items:baseline;justify-content:space-between">
+              <span style="font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent-hi)">You're in · {{ curLabel }}</span>
+              <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--meta);white-space:nowrap">{{ curCount }}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">
+              <sc-for list="{{ curItems }}" as="tile" hint-placeholder-count="4">
+                <button onClick="{{ tile.toggle }}" style="min-height:92px;background:var(--bg);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 6px;text-align:center;cursor:pointer;color:inherit;font-family:inherit;position:relative;transition:border-color .15s" style-hover="border-color:var(--accent)" style-active="transform:scale(.96)">
+                  <sc-if value="{{ tile.showEmoji }}" hint-placeholder-val="{{ true }}"><span style="font-size:22px;line-height:1">{{ tile.emoji }}</span></sc-if>
+                  <span style="font-size:12px;font-weight:600;line-height:1.25;color:var(--ink);overflow:hidden;max-width:100%">{{ tile.name }}</span>
+                  <span style="font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:var(--meta)">{{ tile.qtyLabel }}</span>
+                  <sc-if value="{{ tile.mergedBadge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:6px;right:6px;font-size:8.5px;font-weight:700;color:var(--ai);background:rgba(var(--ai-rgb),.12);border:1px solid rgba(var(--ai-rgb),.35);padding:1px 5px;border-radius:999px" title="Merged from multiple recipes">{{ tile.mergedBadge }}</span></sc-if>
+                </button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ nextBtnLabel }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ goNextAisle }}" style="width:100%;min-height:48px;margin-top:12px;background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;font-size:13.5px;font-weight:700;cursor:pointer">{{ nextBtnLabel }}</button>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ hasUpNext }}" hint-placeholder-val="{{ true }}">
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);padding:0 2px;margin-bottom:8px">Up next</div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+            <sc-for list="{{ upNext }}" as="nx" hint-placeholder-count="2">
+              <div style="background:rgba(var(--card-rgb),.55);border:1px solid rgba(var(--line-rgb),.7);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;opacity:.8">
+                <span style="flex:1;min-width:0"><span style="display:block;font-size:13.5px;font-weight:600;color:var(--ink2)">{{ nx.label }}</span><span style="display:block;font-size:11.5px;color:var(--meta);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ nx.names }}</span></span>
+                <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--faint)">{{ nx.count }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ allDone }}" hint-placeholder-val="{{ false }}">
+          <div style="text-align:center;padding:28px 20px 10px">
+            <div style="font-family:'Fraunces',serif;font-size:24px;font-style:italic;color:var(--ink)">All done.</div>
+            <div style="font-size:13px;color:var(--meta);margin-top:4px">Everything's ticked — nice work.</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ hasCompleted }}" hint-placeholder-val="{{ true }}">
+          <div style="margin-top:6px;border-top:1px solid rgba(var(--ink-rgb),.08);padding-top:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <button onClick="{{ toggleCompleted }}" style="display:flex;align-items:center;gap:8px;background:transparent;border:none;color:var(--meta);font-size:13px;font-weight:600;cursor:pointer;min-height:44px;padding:0 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate({{ completedChevron }});transition:transform .2s"><polyline points="6 9 12 15 18 9"></polyline></svg>{{ completedLabel }}</button>
+              <button onClick="{{ resetList }}" style="background:transparent;border:none;color:var(--danger);font-size:12px;font-weight:600;cursor:pointer;min-height:44px;padding:0 2px">Un-tick all</button>
+            </div>
+            <sc-if value="{{ showCompleted }}" hint-placeholder-val="{{ false }}">
+              <div style="background:rgba(var(--card-rgb),.5);border:1px solid rgba(var(--line-rgb),.6);border-radius:18px;overflow:hidden;margin-top:8px">
+                <sc-for list="{{ completedItems }}" as="c" hint-placeholder-count="2">
+                  <button onClick="{{ c.toggle }}" style="width:100%;display:flex;align-items:center;gap:14px;background:transparent;border:none;border-bottom:1px solid rgba(var(--ink-rgb),.05);padding:11px 14px;min-height:52px;cursor:pointer;text-align:left;color:inherit;font-family:inherit;opacity:.55">
+                    <span style="width:26px;height:26px;border-radius:50%;background:var(--accent);flex:none;display:flex;align-items:center;justify-content:center;color:var(--on-accent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                    <span style="flex:1;font-size:15px;font-weight:500;color:var(--meta2);text-decoration:line-through;text-decoration-color:rgba(var(--meta2-rgb),.6)">{{ c.name }}</span>
+                    <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--faint)">{{ c.qty }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ PANTRY ============ -->
+  <sc-if value="{{ isPantry }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto" data-screen-label="Pantry">
+      <div style="padding:calc(16px + env(safe-area-inset-top)) 22px 8px">
+        <h1 style="font-family:'Fraunces',serif;font-size:32px;line-height:1;margin:0;font-weight:500;letter-spacing:-.02em">Pantry</h1>
+        <p style="font-size:13px;color:var(--meta);margin:8px 0 0;line-height:1.55">What you already have at home stays off the shopping list.</p>
+      </div>
+      <div style="padding:12px 22px 20px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <sc-for list="{{ pantryItems }}" as="p" hint-placeholder-count="8">
+            <button onClick="{{ p.toggle }}" style="min-height:44px;padding:0 16px;border-radius:999px;border:1px solid {{ p.border }};background:{{ p.bg }};color:{{ p.color }};font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s">{{ p.name }}</button>
+          </sc-for>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px">
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--meta);margin-bottom:10px">What can I make?</div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <span style="flex:1"><span style="display:block;font-family:'Fraunces',serif;font-size:17px;font-weight:500">Chickpea &amp; Spinach Curry</span><span style="display:block;font-size:12px;color:var(--meta);margin-top:2px">7 of 9 ingredients · need spinach, tomatoes</span></span>
+            <span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--accent-hi);white-space:nowrap">78%</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button style="flex:1;min-height:52px;background:rgba(var(--ai-rgb),.1);border:1px solid rgba(var(--ai-rgb),.35);border-radius:14px;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="color:var(--ai)"><path d="M12 3l1.9 5.8L20 12l-6.1 3.2L12 21l-1.9-5.8L4 12l6.1-3.2Z"></path></svg> Invent a recipe</button>
+          <button style="flex:1;min-height:52px;background:rgba(var(--ink-rgb),.05);border:1px solid rgba(var(--ink-rgb),.16);border-radius:14px;color:var(--ink2);font-size:13px;font-weight:600;cursor:pointer">Snap the fridge</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ DOCK ============ -->
+  <nav style="flex:none;padding:8px 14px calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;background:linear-gradient(rgba(var(--bg-rgb),0),var(--bg) 45%)">
+    <div style="display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.4)">
+      <button onClick="{{ goToday }}" style="min-width:60px;min-height:46px;border-radius:999px;border:none;background:{{ nav.today.bg }};color:{{ nav.today.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path></svg><span style="font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Today</span></button>
+      <button onClick="{{ goRecipes }}" style="min-width:60px;min-height:46px;border-radius:999px;border:none;background:{{ nav.recipes.bg }};color:{{ nav.recipes.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg><span style="font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Recipes</span></button>
+      <button onClick="{{ goWeek }}" style="min-width:60px;min-height:46px;border-radius:999px;border:none;background:{{ nav.week.bg }};color:{{ nav.week.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><span style="font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Week</span></button>
+      <button onClick="{{ goShop }}" style="min-width:60px;min-height:46px;border-radius:999px;border:none;background:{{ nav.shop.bg }};color:{{ nav.shop.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;position:relative"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span style="font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Shop</span><sc-if value="{{ shopBadge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:4px;right:9px;min-width:15px;height:15px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px">{{ shopBadge }}</span></sc-if></button>
+      <button onClick="{{ goPantry }}" style="min-width:60px;min-height:46px;border-radius:999px;border:none;background:{{ nav.pantry.bg }};color:{{ nav.pantry.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><polyline points="3.29 7 12 12 20.71 7"></polyline><line x1="12" y1="22" x2="12" y2="12"></line></svg><span style="font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Pantry</span></button>
+    </div>
+  </nav>
+
+  <!-- ============ RECIPE DETAIL SHEET ============ -->
+  <sc-if value="{{ detailOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeDetail }}" style="position:absolute;inset:0;background:rgba(15,10,7,.6);backdrop-filter:blur(3px);z-index:40;display:flex;align-items:flex-end">
+      <div onClick="{{ stopClick }}" style="width:100%;max-height:82%;background:var(--card);border-radius:24px 24px 0 0;border-top:1px solid var(--line);overflow-y:auto;animation:ember-in .25s ease" data-screen-label="Recipe detail">
+        <div style="height:150px;background:repeating-linear-gradient(45deg,var(--stripe1),var(--stripe1) 8px,var(--stripe2) 8px,var(--stripe2) 16px);position:relative">
+          <span style="position:absolute;inset:auto 0 0 0;height:76px;background:linear-gradient(transparent,rgba(27,19,13,.9))"></span>
+          <span style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--meta)">dish photo</span>
+          <button onClick="{{ editFromDetail }}" aria-label="Edit recipe" title="Edit recipe" style="position:absolute;top:12px;right:64px;width:44px;height:44px;border-radius:50%;background:rgba(27,19,13,.65);border:none;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg></button>
+          <button onClick="{{ closeDetail }}" aria-label="Close" style="position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;background:rgba(27,19,13,.65);border:none;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+          <span style="position:absolute;left:18px;bottom:12px;right:18px;font-family:'Fraunces',serif;font-size:24px;font-weight:500;letter-spacing:-.01em;color:var(--ink)">{{ detail.name }}</span>
+        </div>
+        <div style="padding:14px 18px calc(22px + env(safe-area-inset-bottom))">
+          <div style="font-size:12px;color:var(--meta)">{{ detail.meta }}</div>
+          <button onClick="{{ cookFromDetail }}" style="width:100%;min-height:52px;margin:14px 0 4px;background:var(--accent);color:var(--on-accent);border:none;border-radius:14px;font-size:14.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 4px 18px rgba(var(--accent-rgb),.35)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg> Cook Mode · {{ detail.stepCount }} steps</button>
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--meta);margin:18px 0 8px">Ingredients</div>
+          <div>
+            <sc-for list="{{ detail.ings }}" as="ing" hint-placeholder-count="5">
+              <div style="display:flex;gap:14px;padding:9px 0;border-bottom:1px solid rgba(var(--ink-rgb),.07);align-items:baseline">
+                <span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--accent-hi);min-width:78px">{{ ing.qty }}</span>
+                <span style="flex:1;font-size:14px;color:var(--ink2)">{{ ing.name }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ TOOLS SHEET ============ -->
+  <sc-if value="{{ toolsOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeTools }}" style="position:absolute;inset:0;background:rgba(15,10,7,.6);backdrop-filter:blur(3px);z-index:45;display:flex;align-items:flex-end">
+      <div onClick="{{ stopClick }}" style="width:100%;background:var(--card);border-radius:24px 24px 0 0;border-top:1px solid var(--line);animation:ember-in .25s ease;padding-bottom:calc(14px + env(safe-area-inset-bottom))" data-screen-label="Tools sheet">
+        <div style="display:flex;justify-content:center;padding:10px 0 2px"><span style="width:36px;height:4px;border-radius:2px;background:rgba(var(--ink-rgb),.2)"></span></div>
+        <div style="padding:6px 20px 4px;display:flex;align-items:baseline;justify-content:space-between">
+          <span style="font-family:'Fraunces',serif;font-size:22px;font-weight:500;letter-spacing:-.01em">Tools</span>
+          <span style="font-size:11px;color:var(--faint)">power features live here</span>
+        </div>
+        <div style="padding:6px 12px 4px;display:flex;flex-direction:column">
+          <button style="display:flex;align-items:center;gap:14px;min-height:56px;background:transparent;border:none;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;border-radius:12px" style-hover="background:rgba(var(--ink-rgb),.05)">
+            <span style="width:38px;height:38px;border-radius:12px;background:rgba(var(--ai-rgb),.12);border:1px solid rgba(var(--ai-rgb),.3);display:flex;align-items:center;justify-content:center;color:var(--ai);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 3l1.9 5.8L20 12l-6.1 3.2L12 21l-1.9-5.8L4 12l6.1-3.2Z"></path></svg></span>
+            <span style="flex:1"><span style="display:block;font-size:14.5px;font-weight:600;color:var(--ink)">Invent a recipe</span><span style="display:block;font-size:11.5px;color:var(--meta)">from your pantry items</span></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button style="display:flex;align-items:center;gap:14px;min-height:56px;background:transparent;border:none;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;border-radius:12px" style-hover="background:rgba(var(--ink-rgb),.05)">
+            <span style="width:38px;height:38px;border-radius:12px;background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.14);display:flex;align-items:center;justify-content:center;color:var(--ink2);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg></span>
+            <span style="flex:1"><span style="display:block;font-size:14.5px;font-weight:600;color:var(--ink)">Snap the fridge</span><span style="display:block;font-size:11.5px;color:var(--meta)">photo → pantry items</span></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button style="display:flex;align-items:center;gap:14px;min-height:56px;background:transparent;border:none;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;border-radius:12px" style-hover="background:rgba(var(--ink-rgb),.05)">
+            <span style="width:38px;height:38px;border-radius:12px;background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.14);display:flex;align-items:center;justify-content:center;color:var(--ink2);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
+            <span style="flex:1"><span style="display:block;font-size:14.5px;font-weight:600;color:var(--ink)">Cooking timeline</span><span style="display:block;font-size:11.5px;color:var(--meta)">when to start each dish tonight</span></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button style="display:flex;align-items:center;gap:14px;min-height:56px;background:transparent;border:none;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;border-radius:12px" style-hover="background:rgba(var(--ink-rgb),.05)">
+            <span style="width:38px;height:38px;border-radius:12px;background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.14);display:flex;align-items:center;justify-content:center;color:var(--ink2);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></span>
+            <span style="flex:1"><span style="display:block;font-size:14.5px;font-weight:600;color:var(--ink)">Week templates</span><span style="display:block;font-size:11.5px;color:var(--meta)">save &amp; reuse a whole week</span></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button style="display:flex;align-items:center;gap:14px;min-height:56px;background:transparent;border:none;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;border-radius:12px" style-hover="background:rgba(var(--ink-rgb),.05)">
+            <span style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#211812 50%,#F3EADC 50%);border:1px solid rgba(var(--ink-rgb),.14);flex:none"></span>
+            <span style="flex:1"><span style="display:block;font-size:14.5px;font-weight:600;color:var(--ink)">Theme</span><span style="display:block;font-size:11.5px;color:var(--meta)">Auto — follows your phone's light / dark</span></span>
+            <span style="font-size:11px;color:var(--faint);font-family:ui-monospace,Menlo,monospace">auto</span>
+          </button>
+          <button style="display:flex;align-items:center;gap:14px;min-height:56px;background:transparent;border:none;padding:6px 8px;cursor:pointer;text-align:left;color:inherit;border-radius:12px" style-hover="background:rgba(var(--ink-rgb),.05)">
+            <span style="width:38px;height:38px;border-radius:12px;background:rgba(var(--ok-rgb),.1);border:1px solid rgba(var(--ok-rgb),.3);display:flex;align-items:center;justify-content:center;color:var(--ok);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></span>
+            <span style="flex:1"><span style="display:block;font-size:14.5px;font-weight:600;color:var(--ink)">Sync diagnostics</span><span style="display:block;font-size:11.5px;color:var(--meta)">household a1f3-…-9c2e · realtime OK · {{ syncLabel }}</span></span>
+            <span style="width:9px;height:9px;border-radius:50%;background:{{ syncColor }};box-shadow:0 0 8px {{ syncGlow }}"></span>
+          </button>
+        </div>
+        <div style="padding:8px 20px 0"><button onClick="{{ closeTools }}" style="width:100%;min-height:48px;background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.14);border-radius:999px;color:var(--ink2);font-size:13.5px;font-weight:600;cursor:pointer">Close</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ RECIPE EDITOR ============ -->
+  <sc-if value="{{ editorOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:var(--bg);z-index:55;display:flex;flex-direction:column;animation:ember-in .25s ease" data-screen-label="Recipe editor">
+      <div style="padding:calc(12px + env(safe-area-inset-top)) 16px 10px;flex:none;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(var(--ink-rgb),.08)">
+        <button onClick="{{ cancelEditor }}" aria-label="Cancel" style="width:44px;height:44px;border-radius:50%;background:rgba(var(--ink-rgb),.06);border:none;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+        <span style="flex:1;font-family:'Fraunces',serif;font-size:18px;font-style:italic;color:var(--ink2)">{{ editorTitle }}</span>
+        <button onClick="{{ saveEditor }}" style="min-height:44px;padding:0 22px;border-radius:999px;background:{{ saveBg }};color:var(--on-accent);border:none;font-size:13.5px;font-weight:700;cursor:pointer;flex:none;transition:background .15s">Save</button>
+      </div>
+      <div style="flex:1;overflow-y:auto;padding:16px 20px calc(30px + env(safe-area-inset-bottom))">
+        <label style="display:block;font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--meta);margin-bottom:8px">Name</label>
+        <input value="{{ formName }}" onInput="{{ onFormName }}" placeholder="e.g. Chickpea curry" style="width:100%;box-sizing:border-box;min-height:52px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 16px;font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:500;color:var(--ink);letter-spacing:-.01em">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px">
+          <sc-for list="{{ editorMeta }}" as="f" hint-placeholder-count="3">
+            <span style="display:block;min-width:0">
+              <label style="display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--meta);margin-bottom:6px">{{ f.label }}</label>
+              <input value="{{ f.value }}" onInput="{{ f.on }}" placeholder="{{ f.ph }}" style="width:100%;box-sizing:border-box;min-height:46px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-family:inherit;font-size:14px;color:var(--ink)">
+            </span>
+          </sc-for>
+        </div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin:22px 0 8px">
+          <label style="font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--meta)">Ingredients</label>
+          <button onClick="{{ addIng }}" style="background:transparent;border:none;color:var(--accent-hi);font-size:12.5px;font-weight:600;cursor:pointer;min-height:44px;padding:0 2px">＋ add</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ editorIngs }}" as="ing" hint-placeholder-count="4">
+            <div style="display:flex;gap:8px;align-items:center">
+              <input value="{{ ing.qty }}" onInput="{{ ing.onQty }}" placeholder="qty" style="width:86px;box-sizing:border-box;min-height:46px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--accent-hi);flex:none">
+              <input value="{{ ing.name }}" onInput="{{ ing.onName }}" placeholder="ingredient" style="flex:1;min-width:0;box-sizing:border-box;min-height:46px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-family:inherit;font-size:14px;color:var(--ink)">
+              <button onClick="{{ ing.del }}" aria-label="Remove ingredient" style="width:44px;height:44px;background:transparent;border:none;color:var(--faint);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin:22px 0 8px">
+          <label style="font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--meta)">Steps <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--faint)">— these power Cook Mode</span></label>
+          <button onClick="{{ addStep }}" style="background:transparent;border:none;color:var(--accent-hi);font-size:12.5px;font-weight:600;cursor:pointer;min-height:44px;padding:0 2px">＋ add step</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ editorSteps }}" as="st" hint-placeholder-count="3">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <span style="width:28px;height:28px;border-radius:50%;background:rgba(var(--accent-rgb),.14);border:1px solid rgba(var(--accent-rgb),.35);color:var(--accent-hi);font-family:ui-monospace,Menlo,monospace;font-size:11px;display:flex;align-items:center;justify-content:center;flex:none;margin-top:10px">{{ st.num }}</span>
+              <textarea value="{{ st.value }}" onInput="{{ st.onInput }}" rows="2" placeholder="Describe the step — include timings like “12 minutes” to get automatic timers" style="flex:1;min-width:0;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-family:'Fraunces',Georgia,serif;font-size:14.5px;line-height:1.5;color:var(--ink);resize:vertical"></textarea>
+              <button onClick="{{ st.del }}" aria-label="Remove step" style="width:44px;height:44px;background:transparent;border:none;color:var(--faint);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;margin-top:2px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+            </div>
+          </sc-for>
+        </div>
+        <button onClick="{{ toggleLeftovers }}" style="width:100%;display:flex;align-items:center;gap:14px;margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:56px;cursor:pointer;text-align:left;color:inherit;font-family:inherit">
+          <span style="flex:1"><span style="display:block;font-size:14px;font-weight:600;color:var(--ink)">Makes leftovers</span><span style="display:block;font-size:11.5px;color:var(--meta);margin-top:1px">offers “leftovers tomorrow?” in the week plan</span></span>
+          <span style="width:44px;height:26px;border-radius:999px;background:{{ lToggleBg }};position:relative;flex:none;transition:background .2s"><span style="position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transform:{{ lKnob }};transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></span>
+        </button>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ COOK MODE ============ -->
+  <sc-if value="{{ cookOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:var(--bg-deep);z-index:50;display:flex;flex-direction:column;color:var(--ink);animation:ember-in .25s ease" class="ember-night" data-screen-label="Cook Mode">
+      <div style="padding:calc(12px + env(safe-area-inset-top)) 22px 0;flex:none;display:flex;align-items:center;justify-content:space-between">
+        <span style="font-family:'Fraunces',serif;font-size:16px;font-style:italic;color:rgba(var(--ink-rgb),.85)">{{ cookName }}</span>
+        <button onClick="{{ closeCook }}" aria-label="Close cook mode" style="width:44px;height:44px;border-radius:50%;background:rgba(var(--ink-rgb),.08);border:none;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+      <div style="flex:none;display:flex;justify-content:center;padding:14px 0 2px">
+        <span style="position:relative;width:112px;height:112px;display:flex;align-items:center;justify-content:center">
+          <svg width="112" height="112" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke-width="6" style="stroke:rgba(var(--ink-rgb),.12)"></circle><circle cx="60" cy="60" r="52" fill="none" stroke-width="6" stroke-dasharray="{{ cookDash }}" stroke-linecap="round" transform="rotate(-90 60 60)" style="stroke:var(--accent);filter:drop-shadow(0 0 8px rgba(var(--accent-rgb),.7));transition:stroke-dasharray .4s ease"></circle></svg>
+          <span style="position:absolute;text-align:center"><span style="display:block;font-family:'Fraunces',serif;font-size:28px;font-weight:600;line-height:1;white-space:nowrap">{{ cookStepNum }}<span style="font-size:15px;color:var(--meta);font-weight:400"> / {{ cookStepTotal }}</span></span><span style="display:block;font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--meta);margin-top:2px">steps</span></span>
+        </span>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 28px;overflow-y:auto;text-align:center">
+        <sc-if value="{{ cookLogView }}" hint-placeholder-val="{{ false }}">
+          <div style="font-family:'Fraunces',serif;font-size:26px;font-style:italic;color:var(--ink)">How did it go?</div>
+          <div style="display:flex;justify-content:center;gap:6px;margin:18px 0 4px">
+            <sc-for list="{{ cookStars }}" as="s" hint-placeholder-count="5">
+              <button onClick="{{ s.set }}" aria-label="Rate" style="width:44px;height:44px;background:transparent;border:none;cursor:pointer;color:{{ s.color }};display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="{{ s.fill }}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"></polygon></svg></button>
+            </sc-for>
+          </div>
+          <div style="font-size:12px;color:var(--meta)">Logged to cook history — syncs to both phones</div>
+        </sc-if>
+        <sc-if value="{{ cookStepView }}" hint-placeholder-val="{{ true }}">
+          <div style="font-family:'Fraunces',serif;font-size:24px;line-height:1.55;font-weight:400;color:rgba(var(--ink-rgb),.95)">{{ cookStepText }}</div>
+          <sc-if value="{{ cookTimerBtn }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;justify-content:center;margin-top:20px">
+              <button onClick="{{ startTimer }}" style="display:inline-flex;align-items:center;gap:8px;background:rgba(var(--accent-rgb),.14);border:1px solid rgba(var(--accent-rgb),.4);color:var(--accent-hi);font-size:13px;font-weight:600;padding:11px 18px;border-radius:999px;min-height:44px;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M10 2h4"></path></svg> {{ cookTimerBtn }}</button>
+            </div>
+          </sc-if>
+        </sc-if>
+      </div>
+      <sc-if value="{{ timerActive }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:none;display:flex;align-items:center;gap:14px;padding:10px 22px;border-top:1px solid rgba(var(--ink-rgb),.1);background:{{ timerBg }}">
+          <span style="font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--meta);flex:1">{{ timerLabel }}</span>
+          <span style="font-family:ui-monospace,Menlo,monospace;font-size:26px;color:{{ timerColor }};white-space:nowrap">{{ timerDisplay }}</span>
+          <button onClick="{{ pauseTimer }}" aria-label="Pause or resume timer" style="width:44px;height:44px;border-radius:50%;border:1px solid rgba(var(--ink-rgb),.25);background:transparent;color:var(--ink);cursor:pointer;font-size:13px">{{ timerPauseIcon }}</button>
+          <button onClick="{{ clearTimer }}" aria-label="Dismiss timer" style="width:44px;height:44px;border-radius:50%;border:1px solid rgba(var(--ink-rgb),.25);background:transparent;color:var(--ink);cursor:pointer;font-size:13px">✕</button>
+        </div>
+      </sc-if>
+      <div style="flex:none;padding:12px 22px calc(22px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center">
+        <button onClick="{{ prevStep }}" aria-label="Previous step" style="width:56px;height:56px;border-radius:50%;border:1px solid rgba(var(--ink-rgb),.22);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--ink2);cursor:pointer;opacity:{{ prevOpacity }};flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+        <button onClick="{{ nextStep }}" style="flex:1;min-height:56px;background:{{ nextBg }};color:var(--on-accent);border:none;border-radius:999px;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 6px 24px rgba(var(--accent-rgb),.4)">{{ nextLabel }} <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:430,&quot;height&quot;:900},&quot;tileEmoji&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Shopping&quot;}}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.BASE_ITEMS = [
+      { id: 'spinach', aisle: 'Produce', name: 'Baby spinach', qty: '260 g', emoji: '🥬', from: ['Chickpea Curry'] },
+      { id: 'spring-onions', aisle: 'Produce', name: 'Spring onions', qty: '1 bunch', emoji: '🌱', from: ['Miso Salmon'] },
+      { id: 'onions', aisle: 'Produce', name: 'Onions', qty: '3', emoji: '🧅', from: ['Chickpea Curry', 'Beef Ragù'] },
+      { id: 'garlic', aisle: 'Produce', name: 'Garlic', qty: '1 bulb', emoji: '🧄', from: ['Chickpea Curry', 'Beef Ragù', 'Rigatoni'] },
+      { id: 'lemons', aisle: 'Produce', name: 'Lemons', qty: '3', emoji: '🍋', custom: true },
+      { id: 'salmon', aisle: 'Fish & Meat', name: 'Salmon fillets', qty: '2', emoji: '🐟', from: ['Miso Salmon'] },
+      { id: 'sausages', aisle: 'Fish & Meat', name: 'Pork sausages', qty: '6', emoji: '🌭', from: ['Rigatoni'] },
+      { id: 'beef', aisle: 'Fish & Meat', name: 'Beef shin', qty: '800 g', emoji: '🥩', from: ['Beef Ragù'] },
+      { id: 'halloumi', aisle: 'Dairy & Eggs', name: 'Halloumi', qty: '2 × 225 g', emoji: '🧀', from: ['Grain Bowl'] },
+      { id: 'yoghurt', aisle: 'Dairy & Eggs', name: 'Greek yoghurt', qty: '500 g', emoji: '🥛', from: ['Shakshuka'] },
+      { id: 'butter', aisle: 'Dairy & Eggs', name: 'Butter', qty: '250 g', emoji: '🧈', from: ['Rigatoni'] },
+      { id: 'sourdough', aisle: 'Bakery', name: 'Sourdough loaf', qty: '1', emoji: '🍞', custom: true },
+      { id: 'tomatoes', aisle: 'Pantry', name: 'Chopped tomatoes', qty: '3 tins', emoji: '🥫', from: ['Chickpea Curry', 'Beef Ragù', 'Shakshuka'] },
+      { id: 'chickpeas', aisle: 'Pantry', name: 'Chickpeas', qty: '2 tins', emoji: '🫘', from: ['Chickpea Curry'] },
+      { id: 'rice', aisle: 'Pantry', name: 'Basmati rice', qty: '500 g', emoji: '🍚', from: ['Chickpea Curry', 'Miso Salmon'] },
+      { id: 'miso', aisle: 'Pantry', name: 'White miso paste', qty: '1 tub', emoji: '🫙', from: ['Miso Salmon'] },
+      { id: 'rigatoni', aisle: 'Pantry', name: 'Rigatoni', qty: '500 g', emoji: '🍝', from: ['Rigatoni'] },
+      { id: 'dishwasher', aisle: 'Household', name: 'Dishwasher tablets', qty: '1 box', emoji: '🧼', custom: true },
+    ];
+    this.AISLE_ORDER = ['Produce', 'Fish & Meat', 'Dairy & Eggs', 'Bakery', 'Pantry', 'Household', 'Other'];
+    this.RECIPES = {
+      salmon: { name: 'Miso Salmon Traybake', meta: 'Japanese · 25 min · serves 2 · on tonight', fav: false, badge: 'On tonight', span: '1 / -1', height: '180px', titleSize: '22px',
+        ings: [{ qty: '2', name: 'salmon fillets' }, { qty: '2 tbsp', name: 'white miso paste' }, { qty: '1 tbsp', name: 'honey' }, { qty: '1 bunch', name: 'spring onions' }, { qty: '200 g', name: 'tenderstem broccoli' }, { qty: '250 g', name: 'basmati rice' }],
+        steps: [
+          { t: 'Heat the oven to 200°C fan and line a large roasting tray.' },
+          { t: 'Toss the broccoli and spring onions with sesame oil on the tray. Roast for 6 minutes.', timer: 360, label: 'Veg 06:00' },
+          { t: 'Brush the miso glaze over the salmon and roast for 12 minutes, until the edges caramelise.', timer: 720, label: 'Roast 12:00' },
+          { t: 'Meanwhile, rinse the rice and steam with a pinch of salt.', timer: 600, label: 'Rice 10:00' },
+          { t: 'Whisk the remaining glaze with rice vinegar and a splash of warm water for the dressing.' },
+          { t: 'Rest the salmon for 2 minutes, then flake into large pieces.', timer: 120, label: 'Rest 02:00' },
+          { t: 'Serve in warm bowls — rice first, then veg, salmon, and spoon over the dressing.' },
+        ] },
+      curry: { name: 'Chickpea & Spinach Curry', meta: 'Indian · 35 min · veggie', fav: true, span: 'auto', height: '150px', titleSize: '16px',
+        ings: [{ qty: '2 tins', name: 'chickpeas' }, { qty: '2 tins', name: 'chopped tomatoes' }, { qty: '260 g', name: 'baby spinach' }, { qty: '2', name: 'onions' }, { qty: '4 cloves', name: 'garlic' }],
+        steps: [
+          { t: 'Soften the onions in a wide pan over medium heat, about 8 minutes.', timer: 480, label: 'Onions 08:00' },
+          { t: 'Add garlic and spices; fry for 1 minute until fragrant.' },
+          { t: 'Tip in the tomatoes and chickpeas. Simmer for 15 minutes.', timer: 900, label: 'Simmer 15:00' },
+          { t: 'Stir through the spinach until just wilted. Season and serve.' },
+        ] },
+      rigatoni: { name: 'Sausage Rigatoni', meta: 'Italian · 30 min · comfort', fav: false, span: 'auto', height: '150px', titleSize: '16px',
+        ings: [{ qty: '6', name: 'pork sausages' }, { qty: '500 g', name: 'rigatoni' }, { qty: '1 tin', name: 'chopped tomatoes' }, { qty: '50 g', name: 'butter' }],
+        steps: [
+          { t: 'Squeeze the sausage meat from its skins and brown in a hot pan.' },
+          { t: 'Add tomatoes and a splash of pasta water; simmer for 10 minutes.', timer: 600, label: 'Sauce 10:00' },
+          { t: 'Cook the rigatoni 1 minute short of the packet time.', timer: 660, label: 'Pasta 11:00' },
+          { t: 'Toss everything together with the butter until glossy.' },
+        ] },
+      shakshuka: { name: 'Shakshuka', meta: 'Middle Eastern · 25 min · weekend', fav: true, span: 'auto', height: '150px', titleSize: '16px',
+        ings: [{ qty: '1 tin', name: 'chopped tomatoes' }, { qty: '4', name: 'eggs' }, { qty: '200 g', name: 'greek yoghurt' }, { qty: '1', name: 'red pepper' }],
+        steps: [
+          { t: 'Soften the pepper and onion in olive oil, about 8 minutes.', timer: 480, label: 'Base 08:00' },
+          { t: 'Add tomatoes and paprika; reduce for 10 minutes.', timer: 600, label: 'Reduce 10:00' },
+          { t: 'Make wells and crack in the eggs. Cover and cook 6 minutes.', timer: 360, label: 'Eggs 06:00' },
+          { t: 'Serve from the pan with yoghurt and warm bread.' },
+        ] },
+      halloumi: { name: 'Halloumi Grain Bowl', meta: 'Mediterranean · 20 min · quick', fav: false, span: 'auto', height: '150px', titleSize: '16px',
+        ings: [{ qty: '225 g', name: 'halloumi' }, { qty: '250 g', name: 'mixed grains' }, { qty: '1', name: 'cucumber' }, { qty: '3 tbsp', name: 'olive oil' }],
+        steps: [
+          { t: 'Heat the grain pouch and tip into two bowls.' },
+          { t: 'Griddle the halloumi slices until golden on both sides, 2 minutes a side.', timer: 240, label: 'Halloumi 04:00' },
+          { t: 'Dress with lemon, olive oil and herbs; top with the halloumi.' },
+        ] },
+    };
+    this.WEEK = [
+      { day: 'Mon', meals: [{ slot: 'dinner', name: 'Chickpea & Spinach Curry' }] },
+      { day: 'Tue', meals: [{ slot: 'dinner', name: 'Sausage Rigatoni' }] },
+      { day: 'Wed', today: true, meals: [{ slot: 'lunch', name: '↻ leftovers — Rigatoni', dim: true }, { slot: 'dinner', name: 'Miso Salmon Traybake' }] },
+      { day: 'Thu', meals: [{ slot: 'dinner', name: 'Halloumi Grain Bowl' }] },
+      { day: 'Fri', meals: [{ slot: 'dinner', name: '✕ eating out', dim: true }] },
+      { day: 'Sat', meals: [{ slot: 'brunch', name: 'Shakshuka' }, { slot: 'dinner', name: 'Slow Beef Ragù' }] },
+      { day: 'Sun', meals: [{ slot: 'lunch', name: '↻ leftovers — Ragù', dim: true }, { slot: 'dinner', name: '＋ add or skip', dim: true }] },
+    ];
+    this.STORE_KEY = 'ember-meal-proto-v1';
+  }
+
+  state = {
+    tab: 'shopping',
+    currentAisle: null,
+    checked: ['yoghurt', 'butter', 'chickpeas', 'dishwasher'],
+    custom: [],
+    newItem: '',
+    showCompleted: false,
+    detail: null,
+    cookOpen: false,
+    cookId: 'salmon',
+    cookStep: 0,
+    cookLog: false,
+    cookRating: 0,
+    timer: null,
+    sync: 'synced',
+    lastSync: 'just now',
+    toolsOpen: false,
+    editorOpen: false,
+    editorId: null,
+    form: null,
+    pantry: [
+      { name: 'olive oil', on: true }, { name: 'salt', on: true }, { name: 'black pepper', on: true },
+      { name: 'garlic', on: false }, { name: 'butter', on: false }, { name: 'onions', on: true },
+      { name: 'soy sauce', on: true }, { name: 'honey', on: false }, { name: 'paprika', on: true },
+      { name: 'rice vinegar', on: false }, { name: 'eggs', on: false }, { name: 'flour', on: true },
+    ],
+  };
+
+  componentDidMount() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.STORE_KEY) || 'null');
+      if (saved) this.setState({
+        checked: saved.checked || this.state.checked,
+        custom: saved.custom || [],
+        tab: saved.tab || this.state.tab,
+      });
+    } catch (e) { /* fresh start */ }
+  }
+
+  componentWillUnmount() {
+    clearTimeout(this._syncT);
+    clearInterval(this._timerI);
+  }
+
+  persist() {
+    try {
+      localStorage.setItem(this.STORE_KEY, JSON.stringify({
+        checked: this.state.checked, custom: this.state.custom, tab: this.state.tab,
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  touchSync() {
+    clearTimeout(this._syncT);
+    this.setState({ sync: 'syncing' });
+    this._syncT = setTimeout(() => this.setState({ sync: 'synced', lastSync: 'just now' }), 900);
+  }
+
+  setTab(tab) {
+    this.setState({ tab }, () => this.persist());
+  }
+
+  toggleItem(id) {
+    this.setState(s => ({
+      checked: s.checked.includes(id) ? s.checked.filter(x => x !== id) : [...s.checked, id],
+    }), () => { this.persist(); });
+    this.touchSync();
+  }
+
+  startCook(id) {
+    clearInterval(this._timerI);
+    this.setState({ cookOpen: true, cookId: id, cookStep: 0, cookLog: false, cookRating: 0, timer: null, detail: null });
+  }
+
+  startTimerFor(step) {
+    clearInterval(this._timerI);
+    this.setState({ timer: { remaining: step.timer, total: step.timer, label: step.label, running: true, done: false } });
+    this._timerI = setInterval(() => {
+      this.setState(s => {
+        if (!s.timer || !s.timer.running) return null;
+        if (s.timer.remaining <= 1) { clearInterval(this._timerI); return { timer: { ...s.timer, remaining: 0, running: false, done: true } }; }
+        return { timer: { ...s.timer, remaining: s.timer.remaining - 1 } };
+      });
+    }, 1000);
+  }
+
+  fmtSecs(s) {
+    const m = Math.floor(s / 60), sec = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  }
+
+  renderVals() {
+    const S = this.state;
+    const tileEmoji = this.props.tileEmoji ?? true;
+    const F = S.form || { name: '', cuisine: '', time: '', serves: '2', leftovers: false, ings: [], steps: [] };
+
+    // ---- shopping (store-route + tiles) ----
+    const all = [...this.BASE_ITEMS, ...S.custom];
+    const isChecked = id => S.checked.includes(id);
+    const pendingOf = label => all.filter(it => it.aisle === label && !isChecked(it.id));
+    const routeAisles = this.AISLE_ORDER.filter(label => all.some(it => it.aisle === label));
+    const firstPending = fromLabel => {
+      const start = Math.max(0, routeAisles.indexOf(fromLabel));
+      const rot = routeAisles.slice(start).concat(routeAisles.slice(0, start));
+      return rot.find(l => pendingOf(l).length > 0) || null;
+    };
+    const effective = (S.currentAisle && pendingOf(S.currentAisle).length > 0) ? S.currentAisle : firstPending(S.currentAisle);
+    const route = routeAisles.map(label => {
+      const pend = pendingOf(label).length;
+      const status = label === effective ? 'current' : (pend === 0 ? 'done' : 'up');
+      return {
+        label,
+        short: (label.split(' ')[0] || label).toLowerCase(),
+        barBg: status === 'current' ? 'var(--accent)' : status === 'done' ? 'var(--ok)' : 'var(--line)',
+        barGlow: status === 'current' ? '0 0 6px rgba(var(--accent-rgb),.6)' : 'none',
+        txtColor: status === 'current' ? 'var(--accent-hi)' : status === 'done' ? 'var(--ok)' : 'var(--faint)',
+        mark: status === 'done' ? ' ✓' : '',
+        jump: () => this.setState({ currentAisle: label }),
+      };
+    });
+    const curItems = (effective ? pendingOf(effective) : []).map(it => ({
+      ...it,
+      emoji: it.emoji || '🛒',
+      showEmoji: tileEmoji,
+      qtyLabel: it.qty || '—',
+      mergedBadge: (it.from || []).length > 1 ? '×' + it.from.length : null,
+      toggle: () => this.toggleItem(it.id),
+    }));
+    const idxEff = effective ? routeAisles.indexOf(effective) : 0;
+    const rotAfter = routeAisles.slice(idxEff + 1).concat(routeAisles.slice(0, idxEff));
+    const nextAisle = rotAfter.find(l => pendingOf(l).length > 0) || null;
+    const upNext = rotAfter.filter(l => pendingOf(l).length > 0).slice(0, 2).map(l => {
+      const items = pendingOf(l);
+      return { label: l, count: String(items.length), names: items.map(i => i.name.toLowerCase()).join(' · ') };
+    });
+    const completedRaw = all.filter(it => isChecked(it.id));
+    const totalCount = all.length;
+    const doneCount = completedRaw.length;
+    const pendingCount = totalCount - doneCount;
+    const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+    const completedItems = completedRaw.map(it => ({ ...it, toggle: () => this.toggleItem(it.id) }));
+
+    // ---- sync ----
+    const syncMap = {
+      synced: { color: 'var(--ok)', glow: 'rgba(var(--ok-rgb),.7)', anim: 'none', label: 'synced ' + S.lastSync },
+      syncing: { color: 'var(--ai)', glow: 'rgba(var(--ai-rgb),.7)', anim: 'ember-pulse 1s ease-in-out infinite', label: 'saving…' },
+      offline: { color: 'var(--danger)', glow: 'rgba(224,101,90,.7)', anim: 'none', label: 'offline' },
+    };
+    const sync = syncMap[S.sync] || syncMap.synced;
+
+    // ---- recipes ----
+    const recipes = ['salmon', 'curry', 'rigatoni', 'shakshuka', 'halloumi'].map(id => {
+      const r = this.RECIPES[id];
+      return { ...r, id, open: () => this.setState({ detail: id }) };
+    });
+
+    // ---- week ----
+    const weekDays = this.WEEK.map(d => ({
+      ...d,
+      border: d.today ? 'rgba(var(--accent-rgb),.55)' : 'var(--line)',
+      count: d.meals.filter(m => !m.dim).length + ' planned',
+      meals: d.meals.map(m => ({ ...m, color: m.dim ? 'var(--meta2)' : 'var(--ink)', style: m.dim ? 'italic' : 'normal' })),
+    }));
+
+    // ---- pantry ----
+    const pantryItems = S.pantry.map((p, i) => ({
+      name: p.name,
+      bg: p.on ? 'var(--accent)' : 'transparent',
+      color: p.on ? 'var(--on-accent)' : 'var(--ink2)',
+      border: p.on ? 'var(--accent)' : 'rgba(var(--ink-rgb),.2)',
+      toggle: () => {
+        this.setState(s => ({ pantry: s.pantry.map((x, j) => j === i ? { ...x, on: !x.on } : x) }));
+        this.touchSync();
+      },
+    }));
+
+    // ---- detail ----
+    const detailR = S.detail ? this.RECIPES[S.detail] : null;
+    const detail = detailR ? { name: detailR.name, meta: detailR.meta, ings: detailR.ings, stepCount: detailR.steps.length } : { name: '', meta: '', ings: [], stepCount: 0 };
+
+    // ---- cook ----
+    const cookR = this.RECIPES[S.cookId];
+    const steps = cookR.steps;
+    const step = steps[Math.min(S.cookStep, steps.length - 1)];
+    const frac = S.cookLog ? 1 : (S.cookStep + 1) / steps.length;
+    const isLast = S.cookStep >= steps.length - 1;
+    const T = S.timer;
+    const cookStars = [1, 2, 3, 4, 5].map(n => ({
+      color: n <= S.cookRating ? 'var(--ai)' : 'rgba(var(--ink-rgb),.3)',
+      fill: n <= S.cookRating ? 'currentColor' : 'none',
+      set: () => this.setState({ cookRating: n }),
+    }));
+
+    return {
+      // nav / tabs
+      isToday: S.tab === 'today', isRecipes: S.tab === 'recipes', isWeek: S.tab === 'week',
+      isShop: S.tab === 'shopping', isPantry: S.tab === 'pantry',
+      goToday: () => this.setTab('today'), goRecipes: () => this.setTab('recipes'),
+      goWeek: () => this.setTab('week'), goShop: () => this.setTab('shopping'), goPantry: () => this.setTab('pantry'),
+      nav: Object.fromEntries(['today', 'recipes', 'week', 'shop', 'pantry'].map(k => {
+        const active = (k === 'shop' ? 'shopping' : k) === S.tab;
+        return [k, { bg: active ? 'var(--accent)' : 'transparent', fg: active ? 'var(--on-accent)' : 'var(--meta)' }];
+      })),
+      dateLabel: 'Wed 15 July',
+
+      // sync
+      syncColor: sync.color, syncGlow: sync.glow, syncAnim: sync.anim, syncLabel: sync.label,
+      syncTitle: 'Sync: ' + sync.label + ' — tap to refresh',
+      forceSync: () => this.touchSync(),
+
+      // shopping
+      route, curItems, completedItems,
+      hasCurrent: !!effective,
+      curLabel: effective || '',
+      curCount: curItems.length + (curItems.length === 1 ? ' item' : ' items'),
+      nextBtnLabel: nextAisle ? 'Done here — next: ' + nextAisle + ' →' : null,
+      goNextAisle: () => this.setState({ currentAisle: nextAisle }),
+      upNext, hasUpNext: upNext.length > 0,
+      totalCount, doneCount, shopBadge: pendingCount > 0 ? String(pendingCount) : null,
+      shopPct: pct + '%',
+      shopHeadline: pendingCount === 0 ? 'List complete' : pendingCount + ' to get — you\'re in ' + (effective || ''),
+      shopSummary: pendingCount === 0 ? 'All ' + totalCount + ' items ticked' : pendingCount + ' items left to get · duplicates auto-merged',
+      hasCompleted: doneCount > 0,
+      allDone: pendingCount === 0,
+      showCompleted: S.showCompleted,
+      toggleCompleted: () => this.setState(s => ({ showCompleted: !s.showCompleted })),
+      completedChevron: S.showCompleted ? '180deg' : '0deg',
+      completedLabel: (S.showCompleted ? 'Hide ' : 'Show ') + doneCount + ' in the basket',
+      resetList: () => { this.setState({ checked: [], showCompleted: false }, () => this.persist()); this.touchSync(); },
+      newItem: S.newItem,
+      onNewItem: e => this.setState({ newItem: e.target.value }),
+      onNewItemKey: e => { if (e.key === 'Enter') this.addCustomItem(); },
+      addCustom: () => this.addCustomItem(),
+      addBtnBg: S.newItem.trim() ? 'var(--accent)' : 'var(--check)',
+
+      // recipes / week / pantry
+      recipes, recipeCount: recipes.length, weekDays, pantryItems,
+
+      // detail
+      detailOpen: !!S.detail, detail,
+      closeDetail: () => this.setState({ detail: null }),
+      stopClick: e => e.stopPropagation(),
+      cookFromDetail: () => this.startCook(S.detail),
+      openTonightRecipe: () => this.setState({ detail: 'salmon' }),
+      cookTonight: () => this.startCook('salmon'),
+
+      // tools sheet
+      toolsOpen: S.toolsOpen,
+      openTools: () => this.setState({ toolsOpen: true }),
+      closeTools: () => this.setState({ toolsOpen: false }),
+
+      // recipe editor
+      editorOpen: S.editorOpen,
+      editorTitle: S.editorId ? 'Edit recipe' : 'New recipe',
+      newRecipe: () => this.openEditor(null),
+      editFromDetail: () => this.openEditor(S.detail),
+      cancelEditor: () => this.setState({ editorOpen: false }),
+      saveEditor: () => {
+        const F2 = this.state.form;
+        if (S.editorId && F2 && F2.name.trim()) this.RECIPES[S.editorId].name = F2.name.trim();
+        this.setState({ editorOpen: false });
+        this.touchSync();
+      },
+      saveBg: (S.form && S.form.name.trim()) ? 'var(--accent)' : 'var(--check)',
+      formName: F.name,
+      onFormName: e => this.setForm({ name: e.target.value }),
+      editorMeta: [
+        { label: 'Cuisine', value: F.cuisine, ph: 'Japanese', on: e => this.setForm({ cuisine: e.target.value }) },
+        { label: 'Time', value: F.time, ph: '25 min', on: e => this.setForm({ time: e.target.value }) },
+        { label: 'Serves', value: F.serves, ph: '2', on: e => this.setForm({ serves: e.target.value }) },
+      ],
+      editorIngs: F.ings.map((ing, i) => ({
+        qty: ing.qty, name: ing.name,
+        onQty: e => this.setForm({ ings: F.ings.map((x, j) => j === i ? { ...x, qty: e.target.value } : x) }),
+        onName: e => this.setForm({ ings: F.ings.map((x, j) => j === i ? { ...x, name: e.target.value } : x) }),
+        del: () => this.setForm({ ings: F.ings.filter((x, j) => j !== i) }),
+      })),
+      addIng: () => this.setForm({ ings: [...F.ings, { qty: '', name: '' }] }),
+      editorSteps: F.steps.map((t, i) => ({
+        num: String(i + 1).padStart(2, '0'),
+        value: t,
+        onInput: e => this.setForm({ steps: F.steps.map((x, j) => j === i ? e.target.value : x) }),
+        del: () => this.setForm({ steps: F.steps.filter((x, j) => j !== i) }),
+      })),
+      addStep: () => this.setForm({ steps: [...F.steps, ''] }),
+      lToggleBg: F.leftovers ? 'var(--ok)' : 'var(--line)',
+      lKnob: F.leftovers ? 'translateX(18px)' : 'translateX(0)',
+      toggleLeftovers: () => this.setForm({ leftovers: !F.leftovers }),
+
+      // cook mode
+      cookOpen: S.cookOpen,
+      closeCook: () => { clearInterval(this._timerI); this.setState({ cookOpen: false, timer: null }); },
+      cookName: cookR.name,
+      cookStepNum: S.cookLog ? steps.length : S.cookStep + 1,
+      cookStepTotal: steps.length,
+      cookDash: Math.round(327 * frac) + ' 327',
+      cookStepView: !S.cookLog, cookLogView: S.cookLog,
+      cookStepText: step.t,
+      cookTimerBtn: !S.cookLog && step.timer ? 'Start ' + step.label : null,
+      startTimer: () => this.startTimerFor(step),
+      cookStars,
+      timerActive: !!T,
+      timerLabel: T ? (T.done ? T.label + ' — done!' : T.label) : '',
+      timerDisplay: T ? this.fmtSecs(T.remaining) : '',
+      timerColor: T && T.done ? 'var(--ok)' : 'var(--ink)',
+      timerBg: T && T.done ? 'rgba(var(--ok-rgb),.12)' : 'rgba(var(--ink-rgb),.04)',
+      timerPauseIcon: T && T.running ? '⏸' : '▶',
+      pauseTimer: () => this.setState(s => s.timer ? { timer: { ...s.timer, running: !s.timer.running && s.timer.remaining > 0 } } : null, () => {
+        if (this.state.timer && this.state.timer.running) this.resumeTick();
+      }),
+      clearTimer: () => { clearInterval(this._timerI); this.setState({ timer: null }); },
+      prevStep: () => this.setState(s => ({ cookStep: Math.max(0, s.cookStep - 1), cookLog: false })),
+      prevOpacity: S.cookStep === 0 && !S.cookLog ? '.35' : '1',
+      nextStep: () => {
+        if (S.cookLog) { clearInterval(this._timerI); this.setState({ cookOpen: false, timer: null }); this.touchSync(); }
+        else if (isLast) this.setState({ cookLog: true });
+        else this.setState(s => ({ cookStep: s.cookStep + 1 }));
+      },
+      nextLabel: S.cookLog ? 'Save & finish' : (isLast ? 'Done' : 'Next step'),
+      nextBg: S.cookLog || isLast ? 'linear-gradient(135deg,var(--ok),var(--ok2))' : 'linear-gradient(135deg,var(--accent),var(--accent2))',
+    };
+  }
+
+  resumeTick() {
+    clearInterval(this._timerI);
+    this._timerI = setInterval(() => {
+      this.setState(s => {
+        if (!s.timer || !s.timer.running) return null;
+        if (s.timer.remaining <= 1) { clearInterval(this._timerI); return { timer: { ...s.timer, remaining: 0, running: false, done: true } }; }
+        return { timer: { ...s.timer, remaining: s.timer.remaining - 1 } };
+      });
+    }, 1000);
+  }
+
+  openEditor(id) {
+    const r = id ? this.RECIPES[id] : null;
+    const metaParts = r ? r.meta.split(' · ') : [];
+    this.setState({
+      editorOpen: true, toolsOpen: false, detail: null, editorId: id,
+      form: {
+        name: r ? r.name : '',
+        cuisine: r ? (metaParts[0] || '') : '',
+        time: r ? (metaParts[1] || '') : '',
+        serves: '2',
+        leftovers: id === 'curry' || id === 'rigatoni',
+        ings: r ? r.ings.map(i => ({ qty: i.qty, name: i.name })) : [{ qty: '', name: '' }],
+        steps: r ? r.steps.map(s => s.t) : [''],
+      },
+    });
+  }
+
+  setForm(patch) {
+    this.setState(s => ({ form: { ...s.form, ...patch } }));
+  }
+
+  addCustomItem() {
+    const name = this.state.newItem.trim();
+    if (!name) return;
+    const pretty = name.charAt(0).toUpperCase() + name.slice(1);
+    this.setState(s => ({
+      custom: [...s.custom, { id: 'c' + Date.now(), aisle: 'Other', name: pretty, qty: '', emoji: '🛒', custom: true, deletable: true }],
+      newItem: '',
+    }), () => this.persist());
+    this.touchSync();
+  }
+}
+
+</script>
+</body>
+</html>
