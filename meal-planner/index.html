@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <!-- PWA -->
-    <meta name="theme-color" content="#2B231D" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#211812" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3EADC" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,6 +15,15 @@
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+
+    <!-- Fonts — loaded here (not via CSS @import) so they download in parallel
+         with the app bundle instead of waiting for the stylesheet to parse -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=DM+Sans:wght@400;500;600;700&display=swap"
+    />
 
     <title>Rhodri & Becky's Loveshack Meal Planner</title>
   </head>
