@@ -5,7 +5,7 @@ import {
   Trash, RotateCcw, Filter, RefreshCw, Shuffle, Play, Link, ClipboardList,
   UtensilsCrossed, Repeat2, Camera, Timer, GripVertical, Settings, Sparkles, Activity,
   Bookmark, Clock, Mic, Heart, Image as ImageIcon,
-  Sun, BookOpen, ShoppingBag, SlidersHorizontal
+  Sun, BookOpen, ShoppingBag, SlidersHorizontal, Share2
 } from 'lucide-react';
 import './App.css';
 import { supabase, HOUSEHOLD_ID } from './supabase.js';
@@ -2537,6 +2537,48 @@ function getDateLabel() {
   return new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+// Compact household taste profile from cook history, injected into AI prompts.
+// Aggregate/household-level only — the app has no per-person identity.
+function buildTasteProfile(recipes) {
+  const rated = [];
+  recipes.forEach(r => {
+    const log = r.cookLog || [];
+    if (!log.length) return;
+    const avg = log.reduce((s, e) => s + (e.rating || 0), 0) / log.length;
+    const lastDate = log[0]?.date || '';
+    const badNote = log.find(e => e.note && e.rating <= 3)?.note;
+    rated.push({ name: r.name, avg, lastDate, badNote });
+  });
+  if (!rated.length) return '';
+  rated.sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate));
+  const liked = rated.filter(r => r.avg >= 4).map(r => r.name);
+  const avoid = rated
+    .filter(r => r.avg <= 2.5 || r.badNote)
+    .map(r => r.badNote ? `${r.name} (noted: "${r.badNote.slice(0, 60)}")` : r.name);
+  const parts = [];
+  if (liked.length) parts.push(`Liked (rated highly): ${liked.join(', ')}`);
+  if (avoid.length) parts.push(`Avoid or adjust: ${avoid.join('; ')}`);
+  return parts.join('\n').slice(0, 600);
+}
+
+// Wraps a taste profile with the instruction line, or returns '' when empty —
+// so call sites can splice `${tasteBlock(recipes)}` straight into prompts.
+function tasteBlock(recipes) {
+  const profile = buildTasteProfile(recipes);
+  if (!profile) return '';
+  return `\n\nHousehold taste profile (based on their cook-history ratings):\n${profile}\nRespect this profile — do not re-suggest an "avoid" item unless applying the noted fix.\n`;
+}
+
+// Native share with clipboard fallback. Returns 'shared' | 'copied' | 'failed'.
+async function shareText(title, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text }); return 'shared'; }
+    catch (_) { return 'shared'; } // user cancelling the sheet is fine
+  }
+  try { await navigator.clipboard.writeText(text); return 'copied'; }
+  catch (_) { return 'failed'; }
+}
+
 function aggregateShoppingList(week, recipes, pantry) {
   const map = new Map(); // key = canon|unit
   Object.values(week).forEach(daySlots => {
@@ -2688,6 +2730,7 @@ export default function App() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [shuffleMenuOpen, setShuffleMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cookTonightOpen, setCookTonightOpen] = useState(false);
   const [inventOpen, setInventOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -2710,6 +2753,20 @@ export default function App() {
   const lastSavedAt = useRef(null);
   const localChangePending = useRef(false);
   const saveAttempts = useRef(0);
+
+  // App-icon badge for unseen partner changes. Count is strictly per-device
+  // (a ref + the Badging API) — never written to the shared row, which would
+  // echo through the other phone's realtime handler and churn updated_at.
+  const unseenCount = useRef(0);
+  const bumpBadge = () => {
+    if (document.visibilityState !== 'hidden') return;
+    unseenCount.current += 1;
+    try { navigator.setAppBadge?.(unseenCount.current)?.catch?.(() => {}); } catch (_) {}
+  };
+  const clearBadge = () => {
+    unseenCount.current = 0;
+    try { navigator.clearAppBadge?.()?.catch?.(() => {}); } catch (_) {}
+  };
 
   // ── Load ──────────────────────────────────────────────────
   // Apply current theme to document root.
@@ -2844,6 +2901,7 @@ export default function App() {
             lastSavedAt.current = payload.new.updated_at;
             setSyncStatus('synced');
             setLastSyncedAt(new Date());
+            bumpBadge(); // partner changed shared state while we're backgrounded
           }
         )
         .subscribe((status) => {
@@ -2867,6 +2925,7 @@ export default function App() {
     if (!supabase) return;
     const refetchFromServer = async () => {
       if (document.visibilityState !== 'visible') return;
+      clearBadge(); // user is looking at the app — changes are seen
       if (localChangePending.current) return; // don't clobber unsaved local edits
       try {
         const { data: row, error } = await supabase
@@ -2889,6 +2948,7 @@ export default function App() {
     document.addEventListener('visibilitychange', refetchFromServer);
     window.addEventListener('online', refetchFromServer);
     window.addEventListener('focus', refetchFromServer);
+    clearBadge(); // fresh open — any lingering badge from a previous session is stale
     return () => {
       document.removeEventListener('visibilitychange', refetchFromServer);
       window.removeEventListener('online', refetchFromServer);
@@ -3335,6 +3395,7 @@ export default function App() {
           onOpenRecipe={setOpenRecipeId}
           onStartCook={(recipe) => setCookModeRecipe(recipe)}
           onGoToShopping={() => setTab('shopping')}
+          onCookTonight={() => setCookTonightOpen(true)}
         />}
         {tab === 'recipes' && <RecipesTab recipes={filteredRecipes} favourites={data.favourites} week={data.week} onOpen={setOpenRecipeId} onToggleFav={toggleFav} isEmpty={data.recipes.length === 0} onOpenDiscover={() => setDiscoveryOpen(true)} />}
         {tab === 'week' && <WeekTab week={data.week} recipes={data.recipes} onOpen={setOpenRecipeId} onUnassign={(day, mealSlot) => setDaySlot(day, mealSlot, null)} onMarkLeftover={markLeftover} onMarkSkipped={markSkipped} onOpenTemplates={() => setTemplatesOpen(true)} onOpenTimeline={() => setTimelineOpen(true)} />}
@@ -3410,9 +3471,25 @@ export default function App() {
         />
       )}
 
+      {cookTonightOpen && (
+        <CookTonightSheet
+          recipes={data.recipes}
+          favourites={data.favourites}
+          pantry={data.pantry}
+          onClose={() => setCookTonightOpen(false)}
+          onCookIt={(recipe) => {
+            const todayKey = DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
+            setDaySlot(todayKey, 'dinner', { recipeId: recipe.id, servings: data.defaultServings || 2 });
+            setCookTonightOpen(false);
+            if (recipe.steps?.length) setCookModeRecipe(recipe); else setOpenRecipeId(recipe.id);
+          }}
+        />
+      )}
+
       {inventOpen && (
         <InventRecipeSheet
           pantry={data.pantry}
+          recipes={data.recipes}
           defaultServings={data.defaultServings || 2}
           onClose={() => setInventOpen(false)}
           onSaveRecipe={(r) => { upsertRecipe({ ...applyRecipeDefaults(r), id: uid() }); }}
@@ -3475,6 +3552,24 @@ export default function App() {
 // ============================================================
 // SUB-COMPONENTS
 // ============================================================
+function ShareButton({ title, buildText, className, size = 18, label }) {
+  const [copied, setCopied] = useState(false);
+  const doShare = async (e) => {
+    e.stopPropagation();
+    const res = await shareText(title, buildText());
+    if (res === 'copied') {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+  return (
+    <button className={className || 'mp-icon-btn'} onClick={doShare} title={copied ? 'Copied to clipboard' : 'Share'} aria-label="Share">
+      {copied ? <Check size={size} /> : <Share2 size={size} />}
+      {label !== undefined && <span>{copied ? 'Copied' : label}</span>}
+    </button>
+  );
+}
+
 function SyncDot({ status, hasSupabase, lastSyncedAt, onForceSync }) {
   if (!hasSupabase) return null;
   const map = {
@@ -3562,7 +3657,7 @@ function describeSlot(entry, recipes) {
   return { text: recipe?.name || 'Recipe', recipe };
 }
 
-function TodayTab({ data, syncStatus, hasSupabase, lastSyncedAt, onForceSync, shoppingSummary, onOpenTools, onOpenRecipe, onStartCook, onGoToShopping }) {
+function TodayTab({ data, syncStatus, hasSupabase, lastSyncedAt, onForceSync, shoppingSummary, onOpenTools, onOpenRecipe, onStartCook, onGoToShopping, onCookTonight }) {
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
@@ -3590,6 +3685,8 @@ function TodayTab({ data, syncStatus, hasSupabase, lastSyncedAt, onForceSync, sh
     : 'All done';
 
   const nextDesc = nextSlot ? describeSlot(nextSlot.entry, data.recipes) : null;
+  // Show the "Cook tonight?" CTA while dinner is undecided and it's not late night
+  const showCookTonight = !data.week[todayKey]?.dinner && now.getHours() < 21;
 
   return (
     <div className="mp-today">
@@ -3652,6 +3749,19 @@ function TodayTab({ data, syncStatus, hasSupabase, lastSyncedAt, onForceSync, sh
           </div>
         )}
 
+        {showCookTonight && (
+          <div className="mp-timeline-row">
+            <span className="mp-timeline-dot-wrap"><span className="mp-timeline-dot mp-timeline-dot-next" /></span>
+            <div className="mp-timeline-content">
+              <div className="mp-timeline-label mp-timeline-label-next">{formatSlotTime('dinner')} · Tonight</div>
+              <button className="mp-cook-tonight-cta" onClick={onCookTonight}>
+                <span className="mp-cook-tonight-title">Nothing decided yet.</span>
+                <span className="mp-cook-tonight-sub"><Sparkles size={13} /> Cook tonight? Let the app pick</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="mp-timeline-row">
           <span className="mp-timeline-dot-wrap"><span className="mp-timeline-dot mp-timeline-dot-past" /></span>
           <button className="mp-shopping-progress-row" onClick={onGoToShopping}>
@@ -3673,6 +3783,141 @@ function TodayTab({ data, syncStatus, hasSupabase, lastSyncedAt, onForceSync, sh
               <div className="mp-timeline-tomorrow-text mp-timeline-tomorrow-empty">Nothing planned yet</div>
             )}
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CookTonightSheet({ recipes, favourites, pantry, onClose, onCookIt }) {
+  const [phase, setPhase] = useState('ask'); // ask | loading | result
+  const [pick, setPick] = useState(null);    // { recipe, reason, viaFallback }
+  const [constraint, setConstraint] = useState(null);
+  const excludeIds = useRef([]);
+
+  const avgRating = (r) => {
+    const log = r.cookLog || [];
+    return log.length ? log.reduce((s, e) => s + (e.rating || 0), 0) / log.length : 0;
+  };
+  const cookedWithinDays = (r, days) => {
+    const cutoff = Date.now() - days * 86400000;
+    return (r.cookLog || []).some(e => new Date(e.date).getTime() > cutoff);
+  };
+
+  // Offline / AI-failure fallback: favourites not cooked in 14 days, best-rated first.
+  const deterministicPick = () => {
+    const pool = recipes
+      .filter(r => (r.mealType || 'dinner') === 'dinner')
+      .filter(r => !excludeIds.current.includes(r.id))
+      .filter(r => !cookedWithinDays(r, 14));
+    const favs = pool.filter(r => favourites.includes(r.id));
+    const ranked = (favs.length ? favs : pool)
+      .sort((a, b) => avgRating(b) - avgRating(a) || a.name.localeCompare(b.name));
+    return ranked[0] || recipes.find(r => !excludeIds.current.includes(r.id)) || null;
+  };
+
+  const suggest = async (timeConstraint) => {
+    setPhase('loading');
+    const candidates = recipes
+      .filter(r => (r.mealType || 'dinner') === 'dinner')
+      .filter(r => !excludeIds.current.includes(r.id))
+      .map(r => ({
+        id: r.id, name: r.name, tags: (r.tags || []).slice(0, 4), time: r.time || '',
+        fav: favourites.includes(r.id), avgRating: Math.round(avgRating(r) * 10) / 10 || undefined,
+      }));
+    const recentNames = recipes.filter(r => cookedWithinDays(r, 7)).map(r => r.name);
+    try {
+      const res = await fetch('/api/extract', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 300,
+          system: 'You pick tonight\'s dinner for a household. Decisive, warm, no waffle. Return ONLY JSON.',
+          messages: [{
+            role: 'user',
+            content: `Pick exactly ONE dinner for tonight from these candidates (choose by id, only from this list):
+${JSON.stringify(candidates)}
+
+Pantry on hand: ${pantry.length ? pantry.join(', ') : '(unknown)'}
+Cooked in the last 7 days (avoid repeats): ${recentNames.length ? recentNames.join(', ') : 'nothing'}
+${timeConstraint ? `Time available tonight: ${timeConstraint}.` : 'No time constraint.'}
+${tasteBlock(recipes)}
+Favour favourites (fav: true) and highly rated recipes, but weigh variety and the time constraint.
+Return ONLY this JSON: {"recipeId": "...", "reason": "one short warm sentence why this one tonight"}`
+          }],
+        }),
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error.message);
+      const text = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+      const match = text.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error('parse error');
+      const parsed = JSON.parse(match[0]);
+      const recipe = recipes.find(r => r.id === parsed.recipeId && !excludeIds.current.includes(r.id));
+      if (!recipe) throw new Error('invalid pick');
+      excludeIds.current.push(recipe.id);
+      setPick({ recipe, reason: parsed.reason || 'Sounded right for tonight.', viaFallback: false });
+      setPhase('result');
+    } catch (_) {
+      const recipe = deterministicPick();
+      if (!recipe) { onClose(); return; }
+      excludeIds.current.push(recipe.id);
+      setPick({ recipe, reason: "A favourite you haven't had in a while.", viaFallback: true });
+      setPhase('result');
+    }
+  };
+
+  const start = (c) => { setConstraint(c); suggest(c); };
+
+  return (
+    <div className="mp-sheet mp-sheet-bottom" onClick={onClose}>
+      <div className="mp-sheet-content mp-sheet-content-bottom" onClick={e => e.stopPropagation()}>
+        <header className="mp-sheet-header">
+          <h3 className="mp-display mp-filter-title">Cook tonight?</h3>
+          <button className="mp-back" onClick={onClose}><X size={20} /></button>
+        </header>
+        <div className="mp-sheet-body" style={{ paddingBottom: 32 }}>
+          {phase === 'ask' && (
+            <>
+              <p className="mp-pantry-blurb" style={{ marginTop: 0 }}>One answer, no scrolling. How much time have you got?</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button className="mp-btn" onClick={() => start('about 20 minutes')}>⚡ 20 minutes</button>
+                <button className="mp-btn" onClick={() => start('up to an hour')}>🕐 Up to an hour</button>
+                <button className="mp-btn mp-btn-primary" onClick={() => start(null)}>🍳 Whatever it takes</button>
+              </div>
+            </>
+          )}
+          {phase === 'loading' && (
+            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+              <RefreshCw size={28} className="mp-sync-spin" style={{ color: 'var(--accent)', marginBottom: 12 }} />
+              <div className="mp-pantry-blurb">Choosing tonight's dinner…</div>
+            </div>
+          )}
+          {phase === 'result' && pick && (
+            <>
+              <div className="mp-invent-result" style={{ borderColor: 'rgba(var(--accent-rgb), .5)' }}>
+                <div className="mp-invent-result-name" style={{ fontSize: 22 }}>{pick.recipe.name}</div>
+                <div className="mp-invent-result-meta">
+                  {[pick.recipe.cuisine, pick.recipe.time || `serves ${pick.recipe.servings}`].filter(Boolean).join(' · ')}
+                </div>
+                <p style={{ fontFamily: "'Fraunces', serif", fontStyle: 'italic', fontSize: 15, color: 'var(--ink2)', margin: '10px 0 0', lineHeight: 1.5 }}>
+                  “{pick.reason}”
+                </p>
+                {pick.viaFallback && (
+                  <div className="mp-tiny" style={{ marginTop: 6 }}>picked from your favourites (offline)</div>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <button className="mp-btn mp-btn-ghost" onClick={() => suggest(constraint)}>
+                  <Shuffle size={15} /> Try another
+                </button>
+                <button className="mp-btn mp-btn-primary" onClick={() => onCookIt(pick.recipe)}>
+                  <Play size={15} /> Cook it
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -3811,7 +4056,7 @@ function WeekTab({ week, recipes, onOpen, onUnassign, onMarkLeftover, onMarkSkip
             content: `Review this week's meal plan and give friendly, concrete feedback:
 
 ${summary}
-
+${tasteBlock(recipes)}
 Look for: repetition (same dish or cuisine too often), nutritional gaps (no veg, no fish all week, all heavy dinners), pacing issues (3 elaborate weekend dinners back to back), opportunities (a slot that could use a quick win). Be specific — name dishes.
 
 Return ONLY JSON:
@@ -3855,6 +4100,25 @@ Keep observations and suggestions to 2-4 items each. Be kind. If everything look
         <button className="mp-week-action-btn" onClick={fetchReview} disabled={reviewLoading}>
           {reviewLoading ? <><RefreshCw size={13} className="mp-sync-spin" /> reviewing</> : <><Sparkles size={13} /> AI review</>}
         </button>
+        <ShareButton
+          className="mp-week-action-btn"
+          size={13}
+          label="Share"
+          title="This week's meals"
+          buildText={() => {
+            const lines = ['This week'];
+            DAYS.forEach(day => {
+              const slots = week[day] || {};
+              const meals = MEAL_SLOTS.map(slotId => {
+                const s = slots[slotId];
+                if (!s) return null;
+                return `${SLOT_TIMES[slotId].label}: ${describeSlot(s, recipes).text}`;
+              }).filter(Boolean);
+              if (meals.length) lines.push('', DAY_LONG[day].toUpperCase(), ...meals.map(m => `• ${m}`));
+            });
+            return lines.length > 1 ? lines.join('\n') : 'Nothing planned this week yet.';
+          }}
+        />
       </div>
 
       {reviewResult && (
@@ -4221,6 +4485,24 @@ Return ONLY the JSON array.`
       ? 'All done'
       : `${totalPending} to get${currentAisle ? ` — you're in ${currentAisle.label}` : ''}`;
 
+  // Aisle-grouped plain text of unchecked items, in store-route order —
+  // clean enough to paste into a supermarket app's search box.
+  const buildShoppingText = () => {
+    const lines = [`Shopping — ${totalPending} to get`];
+    routeAisles.forEach(aisle => {
+      const items = pending[aisle.id];
+      if (!items?.length) return;
+      lines.push('', aisle.label.toUpperCase());
+      items.forEach(g => {
+        const qty = g.units
+          .map(u => u.amount ? formatAmount(u.amount, u.unit) : (u.unit || ''))
+          .filter(Boolean).join(' + ');
+        lines.push(`• ${g.name}${qty ? ` — ${qty}` : ''}`);
+      });
+    });
+    return lines.join('\n');
+  };
+
   return (
     <div className="mp-shopping-ember">
       <div className="mp-shop-sticky">
@@ -4228,6 +4510,7 @@ Return ONLY the JSON array.`
           <h1 className="mp-display mp-title">Shopping</h1>
           <div className="mp-header-actions">
             <SyncDot status={syncStatus} hasSupabase={hasSupabase} lastSyncedAt={lastSyncedAt} onForceSync={onForceSync} />
+            {totalPending > 0 && <ShareButton title="Shopping list" buildText={buildShoppingText} />}
             <button className="mp-icon-btn" onClick={() => setReordering(true)} title="Arrange aisles"><GripVertical size={18} /></button>
             <button className="mp-icon-btn" onClick={onOpenTools} title="Tools"><SlidersHorizontal size={18} /></button>
           </div>
@@ -4650,9 +4933,24 @@ All values per ONE serving. Numbers only, no units, rounded to whole numbers. Be
         <div className="mp-sheet-body">
           <div className="mp-detail-toprow">
             <div className="mp-meta">{recipe.cuisine || 'Recipe'} · {recipe.time || `serves ${recipe.servings}`}</div>
-            <button className={`mp-fav-btn ${isFav ? 'mp-fav-on' : ''}`} onClick={onToggleFav} aria-label={isFav ? 'Unfavourite' : 'Favourite'}>
-              <Star size={18} fill={isFav ? 'currentColor' : 'none'} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <ShareButton
+                title={recipe.name}
+                size={16}
+                className="mp-fav-btn"
+                buildText={() => [
+                  recipe.name,
+                  [recipe.cuisine, recipe.time, `serves ${servings}`].filter(Boolean).join(' · '),
+                  '',
+                  'INGREDIENTS',
+                  ...recipe.ingredients.map(ing => `• ${ing.amount ? formatAmount(ing.amount * factor, ing.unit) + ' ' : ''}${ing.name}`),
+                  ...(recipe.steps?.length ? ['', 'METHOD', ...recipe.steps.map((s, i) => `${i + 1}. ${s}`)] : []),
+                ].join('\n')}
+              />
+              <button className={`mp-fav-btn ${isFav ? 'mp-fav-on' : ''}`} onClick={onToggleFav} aria-label={isFav ? 'Unfavourite' : 'Favourite'}>
+                <Star size={18} fill={isFav ? 'currentColor' : 'none'} />
+              </button>
+            </div>
           </div>
 
           {recipe.tags?.length > 0 && <div className="mp-tag-row mp-tag-row-spacious">{recipe.tags.map(t => <span key={t} className="mp-tag">{t}</span>)}</div>}
@@ -5681,7 +5979,7 @@ function SettingsSheet({ defaultServings, onSetServings, onClose, diagnostics, h
   );
 }
 
-function InventRecipeSheet({ pantry, defaultServings, onClose, onSaveRecipe }) {
+function InventRecipeSheet({ pantry, recipes = [], defaultServings, onClose, onSaveRecipe }) {
   const [selectedItems, setSelectedItems] = useState(() => new Set(pantry));
   const [mealType, setMealType] = useState('any');
   const [timeLimit, setTimeLimit] = useState('any');
@@ -5716,7 +6014,7 @@ Available ingredients:
 ${items.map(i => `- ${i}`).join('\n')}
 
 ${constraints.length > 0 ? 'Constraints: ' + constraints.join(', ') + '.' : ''}
-
+${tasteBlock(recipes)}
 Rules:
 - Each recipe must mostly use ingredients from the list above
 - You can assume basic pantry staples are always available: salt, pepper, oil, water, butter
@@ -6391,7 +6689,7 @@ ${allRecipeNames.join(', ')}
 
 Recipes they previously dismissed (don't suggest):
 ${dismissed.length > 0 ? dismissed.join(', ') : '(none)'}
-
+${tasteBlock(recipes)}
 Suggest 5 recipes that:
 - Match the style/skill level of what they cook
 - Add variety (different cuisine or technique they haven't explored)
